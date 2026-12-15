@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-namespace InstanceService.Api.Dto.Ontology
+namespace Gaeco.Instance.Api.Dto.Ontology
 {
     /// <summary>
     /// Represents a data transfer object for a relation.

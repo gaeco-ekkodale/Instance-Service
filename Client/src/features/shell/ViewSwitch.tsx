@@ -8,57 +8,84 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { ToggleButton, ToggleButtonGroup } from '@mui/material'
+import { ToggleButton, ToggleButtonGroup, Tooltip } from '@mui/material'
+import AccountTreeIcon from '@mui/icons-material/AccountTree'
 import PolylineIcon from '@mui/icons-material/Polyline'
 import TableChartIcon from '@mui/icons-material/TableChart'
-import { createSearchParams, useNavigate } from 'react-router-dom'
-import { Route } from '../../routes/instancesRoute'
+import { requestLeave } from '../instances/leaveGuard'
+import type { InstanceView } from '../instances/useInstanceData'
 
 interface ViewSwitchProps {
-	isNodeView: boolean
-	setIsNodeView: (isNodeView: boolean) => void
+	view: InstanceView
+	/** Shows the view, opened on the selected instance (useInstanceData). */
+	openView: (view: InstanceView) => void
+	/** Icons only, the names as tooltips, for a narrow header. */
+	iconOnly?: boolean
 }
 
+const VIEWS: { value: InstanceView; label: string; Icon: typeof PolylineIcon }[] = [
+	{ value: 'navigation', label: 'Navigation', Icon: AccountTreeIcon },
+	{ value: 'graph', label: 'Graph', Icon: PolylineIcon },
+	{ value: 'table', label: 'Table', Icon: TableChartIcon },
+]
+
 /**
- * Switches between graph and table. Both views show the same instances of the use case,
- * so switching clears what is specific to one of them: the opened instance and the filters.
+ * Switches between navigation, graph and table. They show the same instances of the use case, so
+ * switching clears what is specific to one of them: the opened dialog and the filters. Graph and
+ * navigation open on the selected instance, also when a viewer selected it meanwhile. A page of the
+ * navigation view with unsaved changes asks first.
  */
-export const ViewSwitch = ({ isNodeView, setIsNodeView }: Readonly<ViewSwitchProps>) => {
-	const navigate = useNavigate()
-	const { useCaseId, textQuery } = Route.useSearch()
-
-	const selectView = (nodeView: boolean) => {
-		setIsNodeView(nodeView)
-
-		if (!useCaseId) return
-
-		const searchParams = {
-			useCaseId: `${useCaseId}`,
-			...(textQuery && { textQuery: `${textQuery}` }),
-		}
-
-		navigate({
-			pathname: Route.path,
-			search: `?${createSearchParams(searchParams).toString()}`,
-		})
+export const ViewSwitch = ({ view, openView, iconOnly = false }: Readonly<ViewSwitchProps>) => {
+	const selectView = (next: InstanceView) => {
+		openView(next)
 	}
 
 	return (
 		<ToggleButtonGroup
 			exclusive
 			size="small"
-			color="secondary"
-			value={isNodeView ? 'graph' : 'table'}
-			onChange={(_event, value) => value !== null && selectView(value === 'graph')}
+			aria-label="View"
+			value={view}
+			onChange={(_event, value: InstanceView | null) => value !== null && value !== view && requestLeave(() => selectView(value))}
+			sx={{
+				ml: 1,
+				p: '3px',
+				gap: '2px',
+				bgcolor: '#EEF1F6',
+				borderRadius: '9px',
+				'& .MuiToggleButton-root': {
+					gap: 0.75,
+					px: iconOnly ? 1.25 : 1.75,
+					height: 30,
+					border: 0,
+					borderRadius: '7px !important',
+					textTransform: 'none',
+					fontSize: 13,
+					fontWeight: 500,
+					color: '#3D4757',
+				},
+				'& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': {
+					bgcolor: '#FFFFFF',
+					color: 'primary.main',
+					fontWeight: 600,
+					boxShadow: '0 1px 3px rgba(14, 27, 51, 0.12)',
+				},
+			}}
 		>
-			<ToggleButton value="graph" sx={{ gap: 0.75, px: 1.5 }}>
-				<PolylineIcon fontSize="small" />
-				Graph
-			</ToggleButton>
-			<ToggleButton value="table" sx={{ gap: 0.75, px: 1.5 }}>
-				<TableChartIcon fontSize="small" />
-				Table
-			</ToggleButton>
+			{VIEWS.map(({ value, label, Icon }) => (
+				<ToggleButton key={value} value={value} aria-label={label}>
+					{iconOnly ? (
+						<Tooltip title={label}>
+							<Icon sx={{ fontSize: 16 }} />
+						</Tooltip>
+					) : (
+						<>
+							<Icon sx={{ fontSize: 16 }} />
+							{label}
+						</>
+					)}
+				</ToggleButton>
+			))}
 		</ToggleButtonGroup>
 	)
 }

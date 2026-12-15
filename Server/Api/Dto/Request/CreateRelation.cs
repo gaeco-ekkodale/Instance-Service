@@ -10,7 +10,7 @@
 
 using System.ComponentModel.DataAnnotations;
 
-namespace InstanceService.Api.Dto.Request;
+namespace Gaeco.Instance.Api.Dto.Request;
 
 /// <summary>
 /// Data transfer object for creating a relation.
@@ -36,5 +36,11 @@ public class CreateRelation
     /// </summary>
     [Required]
     public string PredicateUri { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The version of the subject node the client loaded. A relation someone else changed since is a
+    /// conflict. The stored version when missing.
+    /// </summary>
+    public long? SubjectVersion { get; set; }
 
 }

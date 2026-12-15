@@ -8,11 +8,11 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using FluentAssertions;
-using InstanceService.Api.Utilities;
+using Shouldly;
+using Gaeco.Instance.Api.Utilities;
 using System.Linq.Dynamic.Core;
 
-namespace InstanceService.Api.Tests.Utilities
+namespace Gaeco.Instance.Api.Tests.Utilities
 {
     /// <summary>
     /// Tests for the <see cref="CypherToLinqTranslator"/> class.
@@ -395,7 +395,7 @@ namespace InstanceService.Api.Tests.Utilities
         public void Property_InString_Replaced_WithLinqEquivalent()
         {
             // Arrange
-            var input = $"MATCH (instance1)<-[r]-(instance2)\r\nWHERE instance1.{nameof(Models.Instance.Properties)}.Prop CONTAINS 'Building'\r\nRETURN instance1";
+            var input = $"MATCH (instance1)<-[r]-(instance2)\r\nWHERE instance1.{nameof(Domain.Models.Instance.Properties)}.Prop CONTAINS 'Building'\r\nRETURN instance1";
             var variableNames = new CypherToLinqTranslator.RelationVariableNames
             {
                 Object = nameof(TestTuple.Object),
@@ -407,7 +407,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _cypherTranslator.InterpreteCypher(input, variableNames);
 
             // Assert
-            Assert.Contains($".{nameof(Models.Instance.Properties)}[\"Prop\"]", result.LinqWhere);
+            Assert.Contains($".{nameof(Domain.Models.Instance.Properties)}[\"Prop\"]", result.LinqWhere);
         }
 
         #endregion

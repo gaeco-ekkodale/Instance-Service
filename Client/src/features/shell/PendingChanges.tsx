@@ -16,6 +16,7 @@ import {
 	IconButton,
 	List,
 	ListItem,
+	ListItemButton,
 	ListSubheader,
 	Popover,
 	Tooltip,
@@ -23,7 +24,29 @@ import {
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined'
 import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined'
 import { useInstances } from '../instances/instancesContext'
-import { INSTANCE_NAME_FIELD } from '../instances/useInstanceEdits'
+import { INSTANCE_NAME_FIELD, type InstanceEdits } from '../instances/useInstanceEdits'
+
+/** The page's buffered edits, saved or dropped in the header. */
+export const PendingChanges = ({ compact = false }: Readonly<{ compact?: boolean }>) => {
+	const { instanceData: instances, edits } = useInstances()
+
+	const nameById = useMemo(
+		() => new Map(instances.filter(instance => instance.id).map(instance => [instance.id!, instance.name])),
+		[instances],
+	)
+
+	return <PendingChangesControls edits={edits} nameOf={id => nameById.get(id)} compact={compact} />
+}
+
+interface PendingChangesControlsProps {
+	edits: InstanceEdits
+	/** The stored name of an instance, if known. */
+	nameOf: (instanceId: string) => string | null | undefined
+	/** Only the count on the chip and an icon to discard, for a narrow bar. */
+	compact?: boolean
+	/** Makes the instances of the list clickable. */
+	onShowInstance?: (instanceId: string) => void
+}
 
 /**
  * Shows how many instance edits are buffered and lets them be saved or dropped. The chip
@@ -31,52 +54,56 @@ import { INSTANCE_NAME_FIELD } from '../instances/useInstanceEdits'
  * table and would otherwise only show up as a number.
  * Renders nothing while there is nothing to save.
  */
-export const PendingChanges = () => {
-	const { instanceData: instances, edits } = useInstances()
+export const PendingChangesControls = ({ edits, nameOf, compact = false, onShowInstance }: Readonly<PendingChangesControlsProps>) => {
 	const { pendingCount, isSaving, save, discard, editedInstanceIds, getEdit, getInstanceEdits, discardInstance } =
 		edits
 	const [detailsAnchor, setDetailsAnchor] = useState<HTMLElement | null>(null)
 
-	const nameById = useMemo(
-		() => new Map(instances.filter(instance => instance.id).map(instance => [instance.id!, instance.name])),
-		[instances],
-	)
-
 	if (pendingCount === 0) return null
 
-	const instanceName = (instanceId: string) =>
-		getEdit(instanceId, INSTANCE_NAME_FIELD) || nameById.get(instanceId) || instanceId
+	const instanceName = (instanceId: string) => getEdit(instanceId, INSTANCE_NAME_FIELD) || nameOf(instanceId) || instanceId
+	const countLabel = pendingCount === 1 ? '1 unsaved change' : `${pendingCount} unsaved changes`
 
 	return (
 		<Box className="flex shrink-0 items-center gap-1">
-			<Tooltip title="Show the buffered changes">
+			<Tooltip title={compact ? `${countLabel}; show them` : 'Show the buffered changes'}>
 				<Chip
 					size="small"
 					color="warning"
 					clickable
 					onClick={event => setDetailsAnchor(event.currentTarget)}
-					label={pendingCount === 1 ? '1 unsaved change' : `${pendingCount} unsaved changes`}
+					label={compact ? pendingCount.toLocaleString() : countLabel}
 				/>
 			</Tooltip>
 			<Button
 				size="small"
 				variant="contained"
-				color="secondary"
+				color="primary"
 				startIcon={<SaveOutlinedIcon />}
 				disabled={isSaving}
 				onClick={save}
 			>
 				Save
 			</Button>
-			<Button
-				size="small"
-				variant="outlined"
-				startIcon={<UndoOutlinedIcon />}
-				disabled={isSaving}
-				onClick={discard}
-			>
-				Discard
-			</Button>
+			{compact ? (
+				<Tooltip title="Discard">
+					<span>
+						<IconButton size="small" aria-label="Discard" disabled={isSaving} onClick={discard}>
+							<UndoOutlinedIcon fontSize="small" />
+						</IconButton>
+					</span>
+				</Tooltip>
+			) : (
+				<Button
+					size="small"
+					variant="outlined"
+					startIcon={<UndoOutlinedIcon />}
+					disabled={isSaving}
+					onClick={discard}
+				>
+					Discard
+				</Button>
+			)}
 
 			<Popover
 				open={!!detailsAnchor}
@@ -85,11 +112,24 @@ export const PendingChanges = () => {
 				anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
 			>
 				{/* One line per field, the instance names sticky while scrolling through many. */}
-				<List dense disablePadding className="max-h-96 w-96 overflow-auto">
+				<List dense disablePadding className="max-h-96 w-96 max-w-[calc(100vw-32px)] overflow-auto">
 					{[...editedInstanceIds].map(instanceId => (
 						<Fragment key={instanceId}>
 							<ListSubheader className="flex items-center justify-between gap-2">
-								<span className="truncate">{instanceName(instanceId)}</span>
+								{onShowInstance ? (
+									<ListItemButton
+										dense
+										sx={{ minWidth: 0, px: 0, '&:hover': { bgcolor: 'transparent', textDecoration: 'underline' } }}
+										onClick={() => {
+											setDetailsAnchor(null)
+											onShowInstance(instanceId)
+										}}
+									>
+										<span className="truncate">{instanceName(instanceId)}</span>
+									</ListItemButton>
+								) : (
+									<span className="truncate">{instanceName(instanceId)}</span>
+								)}
 								<Tooltip title="Revert this instance">
 									<IconButton size="small" onClick={() => discardInstance(instanceId)}>
 										<UndoOutlinedIcon fontSize="small" />

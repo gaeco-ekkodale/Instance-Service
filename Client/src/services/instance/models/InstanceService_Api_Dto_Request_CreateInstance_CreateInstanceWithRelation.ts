@@ -12,7 +12,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
-import type { InstanceService_Models_Enum_Direction } from './InstanceService_Models_Enum_Direction';
+import type { InstanceService_Domain_Models_Enums_Direction } from './InstanceService_Domain_Models_Enums_Direction';
 /**
  * The data of the initial relation for a create node request.
  */
@@ -25,6 +25,10 @@ export type InstanceService_Api_Dto_Request_CreateInstance_CreateInstanceWithRel
      * The node id of the other node in the relation.
      */
     instanceId?: string | null;
-    direction?: InstanceService_Models_Enum_Direction;
+    direction?: InstanceService_Domain_Models_Enums_Direction;
+    /**
+     * The version of the other node the client loaded, used when it is the subject.
+     */
+    version?: number | null;
 };
 

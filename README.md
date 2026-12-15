@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/gaeco-ekkodale/.github/main/assets/gaeco_logo_horizontal_color.png" width="200" alt="gaeco logo">
 
-  # InstanceService
+  # Instance-Service
 
   <em>Manages the building data graph - nodes, properties and relationships - validated against Guideline and Ontology.</em>
 
@@ -17,95 +17,60 @@ gaeco (Graphs for Architecture, Engineering, Construction, Operations) is an eve
 
 > This project is licensed under the [Source Available](LICENSE.md). Source code is viewable and usable; commercial use is restricted.
 
----
+# Instance Service
 
-## What this service does
+The Instance Service (`core-instance`) shows and edits the building data of a use case: its nodes,
+their properties and their relations. It reads the graph from the event router's state topics into
+ArcadeDB (vertices and edges) and PostgreSQL (values, memberships and its own data), and sends every
+edit to its inbox for the event router; it never writes the shared graph directly. The client shows a
+use case as a graph, a table and a navigation view, and offers the **Properties** viewer in the
+PluginHost's viewer bar.
 
-The InstanceService holds the actual building data. Where the [GuidelineService](https://github.com/gaeco-ekkodale/GuidelineService) and [OntologyService](https://github.com/gaeco-ekkodale/OntologyService) define the model, this service manages the instances of that model — nodes with their properties and their relationships — per use case.
+## Running it
 
-Storage is deliberately split to handle large graphs:
+The service is part of the gaeco platform and runs as the package `core-instance`, installed by the
+AppOrchestrator. To run the platform, follow the
+[quick start](https://github.com/gaeco-ekkodale/gaeco).
 
-- **ArcadeDB** (accessed via the Gremlin query language) stores nodes and relational data
-- **PostgreSQL** stores the properties
+## Develop locally
 
-Every write is validated before it lands: class types are checked against the guideline's classifications, every subject–predicate–object triple is checked against the ontology's allowed relationships, and the caller's create, property and relationship permissions are checked against the [AccessService](https://github.com/gaeco-ekkodale/AccessService). See [GraphDataModelValidationService](_docu/developer/GraphDataModelValidationService.md) for the details.
-
-Nodes, properties and relationships can be edited in the Instance client, and the service participates in the platform's event flow in both directions: it publishes graph data updates to a Kafka export topic and consumes updates from import topics.
-
-New to the project? Start with [`_docu/developer/01-Concepts.md`](_docu/developer/01-Concepts.md).
-
-## Repository Structure
-
-- `Server/Api/`: ASP.NET Core Web API and SignalR hub
-- `Server/Domain/`: domain logic, including graph data model validation
-- `Server/Data/`: ArcadeDB (Gremlin) and PostgreSQL data access
-- `Server/Models/`: shared models
-- `Server/Events/`: Kafka event contracts
-- `Server/Api.Tests/`, `Server/Data.Tests/`: unit tests
-- `Client/`: React micro-frontend, exposed via Module Federation
-- `_docker/`: Compose definition, env schemas and the App Registry package manifest
-- `_docu/`: developer and user documentation
-- `_pipeline/`: Azure DevOps CI/CD pipeline definitions
-- `build/`: NUKE build scripts
-
-## Tech Stack
-
-- **Backend**: .NET 8, ASP.NET Core, Entity Framework Core, Gremlin.Net, AutoMapper, Swagger/Swashbuckle, OpenTelemetry
-- **Frontend**: React, TypeScript, Vite, Material UI, material-react-table, Tailwind CSS, React Query, SignalR, react-graph-vis, Module Federation
-- **Infrastructure**: ArcadeDB, PostgreSQL, MinIO, Apache Kafka, Keycloak, Docker
-- **Build**: NUKE
-
-## Local Development
-
-### Prerequisites
-
-- Docker Desktop
-- .NET 8 SDK
-- Node.js 20+
-- The shared platform infrastructure (Keycloak, MinIO, Kafka) plus GuidelineService, OntologyService, AccessService, UseCaseService, PluginHost and AppOrchestrator — see [`_docu/user/01-Installation.md`](_docu/user/01-Installation.md)
-
-### Start with Docker Compose
+Requirements: Docker, the .NET 10 SDK, Node.js and the running platform (Keycloak, Kafka, the event
+router and the other core services).
 
 ```bash
 cd _docker
-docker compose -p instance-service -f docker-compose.yml -f docker-compose-override.yml up -d
+cp .env.example .env
+docker compose up -d --build     # docker-compose.yml + docker-compose.override.yml
 ```
 
-This brings up PostgreSQL, ArcadeDB (HTTP, binary and Gremlin ports), the API and the client. Ports are driven by the `INSTANCE_*_OUTERPORT` variables in the environment files; the API exposes Swagger at `/swagger`.
+| Service | Host port (`127.0.0.1`) |
+|---|---|
+| `instance-server` (API, Swagger at `/swagger`) | 5024 |
+| `instance-client` (App) | 5026 |
+| `instance-postgres` | 5814 |
+| `instance-arcadedb` (HTTP, binary, Gremlin) | 2480, 2424, 8182 |
 
-### Run the client locally
+Building the server image needs `../../_docker/docker-compose-files/nuget.config` (compose secret
+`nugetconfig`) to restore the `Gaeco.*` packages.
+
+Server and client alone:
 
 ```bash
-cd Client
-npm ci
-npm run dev
+cd Server/Api && dotnet run          # http://localhost:5024, appsettings.Development.json
+dotnet test Gaeco.Instance.sln       # integration tests use Testcontainers: Docker must run
+cd Client && npm ci && npm run dev   # standalone on http://localhost:3000, settings in Client/.env
+cd Client && npm run build && npm run lint
 ```
-
-The client is a micro-frontend and no longer needs to be uploaded manually through the PluginManager. In an integrated setup the `instance-client` container publishes its micro-frontend metadata, which the AppOrchestrator discovers and binds into the PluginHost automatically.
-
-## Build and Test
-
-```bash
-./build.sh     # Linux/macOS
-.\build.ps1    # Windows
-```
-
-- Backend tests: `dotnet test` from the repository root
-- Frontend build: `npm run build` in `Client/`
-
-## Integration
-
-- **Authentication**: Keycloak (OIDC/JWT). The PluginHost authenticates the user and performs a token exchange to obtain a token scoped to the `instance-client` plugin. Authentication is active whenever `ASPNETCORE_ENVIRONMENT` is not `Development`.
-- **Events (export)**: when a CRUD operation has been applied and the trigger-data-updated endpoint is called, all GraphDataModels are published to a Kafka export topic.
-- **Events (import)**: the service listens on import topics and incorporates external updates where possible.
-- **Model sources**: classifications come from the guideline cached from MinIO; relationship rules come from the ontology.
 
 ## Documentation
 
-- [Concepts](_docu/developer/01-Concepts.md)
-- [Patterns](_docu/developer/02-Patterns.md)
-- [Used Technologies](_docu/developer/03-Used-Technologies.md)
-- [Data Model](_docu/developer/04-Data-Model.md)
-- [Software Architecture](_docu/developer/05-Software-Architecture.md)
-- [GraphDataModel Validation](_docu/developer/GraphDataModelValidationService.md) · [Completeness Check](_docu/developer/GraphDataModel-Completeness-Check.md)
-- [Installation](_docu/user/01-Installation.md) · [User Manual](_docu/user/02-User-Manual.md) · [Federated Query Engine](_docu/user/03-Federated-Query-Engine.md)
+- [docs/user/](docs/user/README.md): working with the graph, the table and the navigation view
+- [docs/developer/](docs/developer/README.md): parts, topics, API, storage, data model,
+  configuration, development
+- [Query](docs/developer/06-query.md): the query language of the filtered graph
+- Platform: [user guide](https://github.com/gaeco-ekkodale/gaeco/tree/main/docs/user),
+  [writing an app](https://github.com/gaeco-ekkodale/gaeco/tree/main/docs/developer/modules)
+
+## License
+
+[Source Available](LICENSE.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).

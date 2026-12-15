@@ -10,8 +10,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Box, Chip, TextField, Typography } from '@mui/material';
-import { ClassificationList } from '../../../services/access';
-import { InstanceService_Models_Enum_Direction as Direction } from '../../../services/instance';
+import {
+	type InstanceService_Domain_Models_ClassificationList as ClassificationList,
+	InstanceService_Domain_Models_Enums_Direction as Direction,
+} from '../../../services/instance';
 
 export interface ClassificationListing {
 	id: string;

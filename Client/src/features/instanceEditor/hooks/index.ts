@@ -8,8 +8,8 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-export { useCreateInstance } from './useCreateInstance';
-export { useCreateRelation } from './useCreateRelation';
+export { useCreateInstance, createInstanceKey } from './useCreateInstance';
+export { useCreateRelation, createRelationKey, forgetRelationCreate } from './useCreateRelation';
 export { useCreateRelations } from './useCreateRelations';
 export { useHandleCreate } from './useHandleCreate';
 export { useDeleteInstance } from './useDeleteInstance';

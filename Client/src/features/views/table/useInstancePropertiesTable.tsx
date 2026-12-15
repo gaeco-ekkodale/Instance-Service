@@ -8,29 +8,44 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { ReactNode, useDeferredValue, useMemo } from 'react'
-import { useMaterialReactTable, type MRT_ColumnDef } from 'material-react-table'
+import { ReactNode, useCallback, useDeferredValue, useMemo, useState } from 'react'
+import {
+	useMaterialReactTable,
+	type MRT_ColumnDef,
+	type MRT_ColumnFiltersState,
+	type MRT_PaginationState,
+	type MRT_SortingState,
+	type MRT_Updater,
+} from '@cutting/material-react-table'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
 	Guideline_Model_Enums_StorageType as StorageType,
+	InstanceService_Api_Dto_BrowseItem as BrowseItem,
+	InstanceService_Api_Dto_BrowseQuery as BrowseQuery,
 	InstanceService_Api_Dto_Instance as Instance,
-	InstanceService_Models_Enum_Accessibility as Accessibility,
-	InstanceService_Models_Enum_PropertyRight as PropertyRight,
+	InstanceService_Domain_Models_Enums_Accessibility as Accessibility,
+	InstanceService_Domain_Models_Enums_PropertyRight as PropertyRight,
+	InstanceService_Domain_Models_Navigation_FilterOperator as FilterOperator,
+	NavigationService,
 } from '../../../services/instance'
 import LockOutlineIcon from '@mui/icons-material/LockOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import { Box, Checkbox, Chip, IconButton, Tooltip } from '@mui/material'
-import { useGetInstances, useGetClassification } from '../../../hooks'
+import { useGetClassification } from '../../../hooks'
 import {
 	accessibilityDotClasses,
 	bufferEditOnBlur,
 	bufferEditOnChange,
+	pinnedNameState,
 	propertySetHeaderProps,
+	selectableRowProps,
 	tableDefaults,
 } from './tableSetup'
 import { pendingCellSx } from '../../instances/pendingSx'
 import { INSTANCE_NAME_FIELD, type InstanceEdits } from '../../instances/useInstanceEdits'
 import { CellValue } from './components/CellValue'
 import { BulkDeleteButton } from './components/BulkDeleteButton'
+import { formatDate, formatTime, toIsoDate } from '../../../utils/dateValue'
 
 /** Column key of the classification, which is not a guideline property. */
 const INSTANCE_CLASS = 'InstanceClass'
@@ -39,6 +54,8 @@ const INSTANCE_CLASS = 'InstanceClass'
 type TableRow = { id: string } & Record<string, string>
 
 interface PropertyColumn {
+	/** The identifier of the property, which values, sorting and filters on the server are keyed by. */
+	id: string
 	name: string
 	propertySetName: string
 	isWritable: boolean
@@ -47,13 +64,23 @@ interface PropertyColumn {
 	enumValues: string[]
 }
 
+/** Rows per request when the whole list is read, the most the server sends at once. */
+const EXPORT_PAGE = 1000
+
 interface InstanceTableProps {
 	useCaseId?: string
+	/** The instances of the classification the views show; their rows are read page by page. */
 	data: Instance[]
+	/** With a filter on the graph: the table lists only these instances. */
+	narrowTo?: string[] | null
 	/** The buffer both table views share, so edits survive a change of the filter. */
 	edits: InstanceEdits
 	/** Opens the edit dialog of an instance. */
 	onOpenInstance: (instanceId: string) => void
+	/** The instance selected in the module, marked in its row. */
+	selectedInstanceId?: string | null
+	/** Called with the instance of a clicked row. */
+	onSelectInstance?: (instanceId: string, classificationId?: string | null) => void
 	/** Rendered on the left of the table toolbar. */
 	renderToolbarActions?: () => ReactNode
 }
@@ -73,99 +100,176 @@ const getInputType = (storageType?: StorageType | null): string => {
 	}
 }
 
+/** What a cell shows: dates and times in the locale of the browser, the rest as stored. */
+const formatCellValue = (column: PropertyColumn, value: string): string => {
+	switch (column.inputType) {
+		case 'date':
+			return formatDate(value)
+		case 'time':
+			return formatTime(value)
+		default:
+			return value
+	}
+}
+
 /**
  * Lists the instances of one classification with their properties, grouped by property
- * set as in the instance dialog. Cells are edited in place, see useInstanceEdits.
+ * set as in the instance dialog. Cells are edited in place, see useInstanceEdits. The rows are
+ * read page by page from the server, which also sorts, filters and searches them.
  */
 export const useInstancePropertiesTable = ({
 	useCaseId,
 	data,
+	narrowTo,
 	edits: liveEdits,
 	onOpenInstance,
 	renderToolbarActions,
+	selectedInstanceId,
+	onSelectInstance,
 }: InstanceTableProps) => {
 	// Read at low priority: every keystroke in the edit dialog changes the buffer, and the
 	// rows and columns below are built from it. Writing is unaffected by a snapshot that
 	// lags behind, because the setters of the buffer are functional updates.
 	const edits = useDeferredValue(liveEdits)
 
-	const classification = useMemo(
-		() => encodeURIComponent(data[0]?.classificationId ?? ''),
-		[data],
-	)
-
-	const { data: nodesMetaData } = useGetInstances(
-		useCaseId,
-		data.map(instance => instance.id!),
-	)
+	const classificationId = data[0]?.classificationId ?? ''
 
 	/** Defines which property columns exist and who may write them. */
-	const { data: classificationData } = useGetClassification(useCaseId, classification)
+	const { data: classificationData } = useGetClassification(useCaseId, encodeURIComponent(classificationId))
 
-	/** Accessibility per instance, which the metadata itself does not carry. */
+	/** Accessibility per instance, which the rows themselves do not carry. */
 	const accessibilityById = useMemo(() => {
 		const map = new Map<string, Instance['accessibility']>()
 		data.forEach(instance => instance.id && map.set(instance.id, instance.accessibility))
 		return map
 	}, [data])
 
-	/** Enum options come from the instance metadata, which resolves them per property. */
-	const enumValuesByProperty = useMemo<Record<string, string[]>>(() => {
-		const map: Record<string, string[]> = {}
-		nodesMetaData?.forEach(metadata =>
-			metadata.properties?.forEach(property => {
-				if (property.name && !map[property.name] && property.enumValues?.length) {
-					map[property.name] = property.enumValues.map(value => value.name ?? '')
-				}
-			}),
-		)
-		return map
-	}, [nodesMetaData])
-
 	/** In guideline order; properties the user may not read at all are left out. */
 	const propertyColumns = useMemo<PropertyColumn[]>(
 		() =>
 			classificationData?.propertySets?.flatMap(propertySet =>
 				(propertySet.properties ?? [])
-					.filter(property => property.right !== PropertyRight.None && !!property.name)
+					.filter(property => property.right !== PropertyRight.None && !!property.name && !!property.id)
 					.map(property => {
 						const storageType = property.storageType as unknown as StorageType
 						return {
+							id: property.id!,
 							name: property.name!,
 							propertySetName: propertySet.name ?? 'General',
 							isWritable: property.right === PropertyRight.Write,
 							isBoolean: storageType === StorageType.Boolean,
 							inputType: getInputType(storageType),
-							enumValues: enumValuesByProperty[property.name!] ?? [],
+							enumValues: (property.enumValues ?? []).map(value => value.name ?? ''),
 						}
 					}),
 			) ?? [],
-		[classificationData, enumValuesByProperty],
+		[classificationData],
 	)
 
-	/** Flat rows for the table: metadata with the buffered edits applied. */
-	const rows = useMemo<TableRow[]>(
-		() =>
-			nodesMetaData?.map(metadata => {
-				const id = metadata.id!
-				const properties = Object.fromEntries(
-					propertyColumns.map(column => [
-						column.name,
-						edits.getEdit(id, column.name)
-							?? metadata.properties?.find(property => property.name === column.name)?.value
-							?? '',
-					]),
-				)
+	// What the server pages, sorts and filters; a new sorting, filter or search starts at the first page.
+	const [pagination, setPagination] = useState<MRT_PaginationState>({ pageIndex: 0, pageSize: 10 })
+	const [sorting, setSorting] = useState<MRT_SortingState>([])
+	const [columnFilters, setColumnFilters] = useState<MRT_ColumnFiltersState>([])
+	const [globalFilter, setGlobalFilter] = useState('')
+	const toFirstPage = useCallback(() => setPagination(current => ({ ...current, pageIndex: 0 })), [])
+	// Another classification or another filter on the graph lists other rows, from the first page.
+	const narrowedTo = useMemo(() => narrowTo?.join('\n') ?? null, [narrowTo])
+	const [listed, setListed] = useState({ classificationId, narrowedTo })
+	if (listed.classificationId !== classificationId || listed.narrowedTo !== narrowedTo) {
+		setListed({ classificationId, narrowedTo })
+		toFirstPage()
+	}
+	const onSortingChange = useCallback((updater: MRT_Updater<MRT_SortingState>) => {
+		setSorting(updater)
+		toFirstPage()
+	}, [toFirstPage])
+	const onColumnFiltersChange = useCallback((updater: MRT_Updater<MRT_ColumnFiltersState>) => {
+		setColumnFilters(updater)
+		toFirstPage()
+	}, [toFirstPage])
+	const onGlobalFilterChange = useCallback((value: string | undefined) => {
+		setGlobalFilter(value ?? '')
+		toFirstPage()
+	}, [toFirstPage])
 
-				return {
-					id,
-					[INSTANCE_NAME_FIELD]: edits.getEdit(id, INSTANCE_NAME_FIELD) ?? metadata.name ?? '',
-					[INSTANCE_CLASS]: metadata.classificationName ?? '',
-					...properties,
-				}
-			}) ?? [],
-		[nodesMetaData, propertyColumns, edits],
+	/** The key the server sorts and filters a column by. */
+	const keyOf = useCallback(
+		(columnId: string) =>
+			columnId === INSTANCE_NAME_FIELD
+				? 'name'
+				: columnId === INSTANCE_CLASS
+					? 'classification'
+					: propertyColumns.find(column => column.name === columnId)?.id,
+		[propertyColumns],
 	)
+
+	/** The list without its page: the classification, narrowed to the filtered graph, searched, filtered and sorted. */
+	const listQuery = useMemo<BrowseQuery | null>(() => {
+		if (!classificationId) return null
+		return {
+			classificationIds: [classificationId],
+			instanceIds: narrowTo ?? null,
+			search: globalFilter || null,
+			filters: columnFilters.flatMap(filter => {
+				const key = keyOf(filter.id)
+				const value = String(filter.value ?? '')
+				return key && value ? [{ propertyId: key, operator: FilterOperator.Contains, values: [value] }] : []
+			}),
+			sort: sorting.flatMap(sort => {
+				const key = keyOf(sort.id)
+				return key ? [{ key, descending: sort.desc }] : []
+			}),
+		}
+	}, [classificationId, narrowTo, globalFilter, columnFilters, sorting, keyOf])
+
+	// A change of the instances (an import, an edit elsewhere) reads the page again.
+	const revision = useMemo(
+		() => `${data.length}:${data.reduce((sum, instance) => sum + (instance.version ?? 0), 0)}`,
+		[data],
+	)
+
+	const page = useQuery({
+		queryKey: ['navBrowse', 'propertiesTable', useCaseId, listQuery, pagination, revision],
+		queryFn: () =>
+			NavigationService.browse(useCaseId!, {
+				...listQuery!,
+				skip: pagination.pageIndex * pagination.pageSize,
+				take: pagination.pageSize,
+			}),
+		enabled: !!useCaseId && !!listQuery,
+		placeholderData: keepPreviousData,
+	})
+
+	/** A row for the table: the item with the buffered edits applied. */
+	const toRow = useCallback(
+		(item: BrowseItem): TableRow => {
+			const id = item.id!
+			const properties = Object.fromEntries(
+				propertyColumns.map(column => [column.name, edits.getEdit(id, column.name) ?? item.properties?.[column.id] ?? '']),
+			)
+
+			return {
+				id,
+				[INSTANCE_NAME_FIELD]: edits.getEdit(id, INSTANCE_NAME_FIELD) ?? item.name ?? '',
+				[INSTANCE_CLASS]: classificationData?.name ?? '',
+				...properties,
+			}
+		},
+		[propertyColumns, edits, classificationData],
+	)
+
+	const rows = useMemo<TableRow[]>(() => page.data?.items?.map(toRow) ?? [], [page.data, toRow])
+
+	/** Every row of the list, in its order, read page by page; for the export. */
+	const readAllRows = useCallback(async (): Promise<TableRow[]> => {
+		if (!useCaseId || !listQuery) return []
+		const all: TableRow[] = []
+		for (let skip = 0; ; skip += EXPORT_PAGE) {
+			const result = await NavigationService.browse(useCaseId, { ...listQuery, skip, take: EXPORT_PAGE })
+			all.push(...(result.items ?? []).map(toRow))
+			if ((result.items?.length ?? 0) < EXPORT_PAGE || all.length >= (result.total ?? 0)) return all
+		}
+	}, [useCaseId, listQuery, toRow])
 
 	const columns = useMemo<MRT_ColumnDef<TableRow>[]>(() => {
 		const propertySets = propertyColumns.reduce<Record<string, PropertyColumn[]>>((sets, column) => {
@@ -178,7 +282,11 @@ export const useInstancePropertiesTable = ({
 				header: propertySetName,
 				muiTableHeadCellProps: propertySetHeaderProps,
 				columns: propertiesOfSet.map(column => ({
-					accessorKey: column.name,
+					// The editor starts from the cell value, and a native date input only takes
+					// YYYY-MM-DD, which a legacy DD.MM.YYYY value is not. Sorting needs it too.
+					...(column.inputType === 'date'
+						? { id: column.name, accessorFn: (row: TableRow) => toIsoDate(row[column.name]) }
+						: { accessorKey: column.name }),
 					header: column.name,
 					enableEditing: column.isWritable && !column.isBoolean,
 					...(column.enumValues.length > 0 && {
@@ -215,7 +323,7 @@ export const useInstancePropertiesTable = ({
 
 						return (
 							<CellValue
-								value={row.original[column.name]}
+								value={formatCellValue(column, row.original[column.name])}
 								isPending={isPending}
 								isReadOnly={!column.isWritable}
 							/>
@@ -226,9 +334,17 @@ export const useInstancePropertiesTable = ({
 							? { onChange: bufferEditOnChange(edits, row.original.id, column.name) }
 							: { type: column.inputType }),
 						...(column.inputType === 'date' || column.inputType === 'time'
-							? { InputLabelProps: { shrink: true } }
+							? { slotProps: { inputLabel: { shrink: true } } }
 							: {}),
-						onBlur: bufferEditOnBlur(edits, row.original.id, column.name, row.original[column.name]),
+						// Compared in the editor's format, so opening a legacy date is no edit.
+						onBlur: bufferEditOnBlur(
+							edits,
+							row.original.id,
+							column.name,
+							column.inputType === 'date'
+								? toIsoDate(row.original[column.name])
+								: row.original[column.name],
+						),
 					}),
 				})),
 			}),
@@ -267,6 +383,9 @@ export const useInstancePropertiesTable = ({
 				accessorKey: INSTANCE_CLASS,
 				header: 'Instance Class',
 				enableEditing: false,
+				// One classification per table, by which the server neither sorts nor filters.
+				enableSorting: false,
+				enableColumnFilter: false,
 				Cell: ({ row }) => (
 					<Chip label={row.original[INSTANCE_CLASS]} size="small" variant="outlined" />
 				),
@@ -275,12 +394,30 @@ export const useInstancePropertiesTable = ({
 		]
 	}, [propertyColumns, accessibilityById, edits])
 
-	return useMaterialReactTable({
+	const table = useMaterialReactTable({
 		...tableDefaults,
+		muiTableBodyRowProps: selectableRowProps(selectedInstanceId, onSelectInstance),
 		columns,
 		data: rows,
 		getRowId: row => row.id,
+		initialState: pinnedNameState(INSTANCE_NAME_FIELD),
 		enableGlobalFilter: true,
+		manualPagination: true,
+		manualSorting: true,
+		manualFiltering: true,
+		rowCount: page.data?.total ?? 0,
+		onPaginationChange: setPagination,
+		onSortingChange,
+		onColumnFiltersChange,
+		onGlobalFilterChange,
+		state: {
+			pagination,
+			sorting,
+			columnFilters,
+			globalFilter,
+			isLoading: page.isLoading,
+			showProgressBars: page.isFetching,
+		},
 		renderTopToolbarCustomActions: ({ table }) => (
 			<Box className="flex flex-wrap items-center gap-2">
 				{renderToolbarActions?.()}
@@ -307,4 +444,6 @@ export const useInstancePropertiesTable = ({
 			</Tooltip>
 		),
 	})
+
+	return { table, readAllRows }
 }

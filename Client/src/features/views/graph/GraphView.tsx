@@ -9,12 +9,10 @@
 // under that license.
 
 import { Box } from '@mui/material'
-import { useDeferredValue, useMemo } from 'react'
+import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import LoadingSpinner from '../../../components/feedback/LoadingSpinner'
 import { useInstances } from '../../instances/instancesContext'
-import NodeConfigurator from './configurator/NodeConfigurator'
-import VisGraphViewer from './components/VisGraphViewer'
-import { useGraphClickHandler } from './hooks/useGraphClickHandler'
+import { StillGraphViewer } from './webgl/StillGraphViewer'
 import { applyPendingNames } from './pendingNames'
 
 /**
@@ -32,50 +30,47 @@ export const GraphView = () => {
 		filteredGraph,
 		filteredGraphIsLoading,
 		instanceData,
-		createNodeMode,
-		setCreateNodeMode,
-		targetNodeId,
-		setTargetNodeId,
-		connectableClassIds,
 		navigateToNode,
 		edits,
+		hostRequest,
+		clearHostRequest,
+		reportSelection,
 	} = useInstances()
-
-	const { handleGraphClick } = useGraphClickHandler({
-		useCaseId,
-		createNodeMode,
-		setTargetNodeId,
-		navigateToNode,
-	})
 
 	// Deferred, because typing a name rebuilds every node of the graph.
 	const graphData = useDeferredValue(
 		useMemo(() => applyPendingNames(filteredGraph ?? graph, edits), [filteredGraph, graph, edits]),
 	)
 
+	// The canvas stays mounted while the table is shown (see below), but is not fed: building its
+	// nodes and edges and laying them out is what a change costs, and it is done once, when the
+	// graph is shown again.
+	const [canvasInput, setCanvasInput] = useState({ graphData, pendingInstanceIds: edits.editedInstanceIds })
+	if (
+		isNodeView &&
+		(canvasInput.graphData !== graphData || canvasInput.pendingInstanceIds !== edits.editedInstanceIds)
+	) {
+		setCanvasInput({ graphData, pendingInstanceIds: edits.editedInstanceIds })
+	}
+
+	// The instance asked for in the URL, by the search in the header for one, or by the host, as a
+	// viewer selected it, is selected in the graph and then dropped, so that it is not asked for again.
+	const requested = nodeId ?? hostRequest
+	const clearRequest = useCallback(() => {
+		if (nodeId) navigateToNode(undefined)
+		clearHostRequest()
+	}, [nodeId, navigateToNode, clearHostRequest])
+
 	const isBusy = graphIsLoading || filteredGraphIsLoading
 	// The use case is loaded but holds nothing to show. Distinguished from a query that
 	// simply matched nothing.
-	const hasNoInstances = !isBusy && !!graph && instanceData.length === 0
+	const hasNoInstances = !isBusy && !!(filteredGraph ?? graph) && instanceData.length === 0
 
 	// There is nothing to lay out before a use case is picked.
 	if (!useCaseId) return null
 
 	return (
 		<>
-			{/* Only while showing: its dialogs render into a portal, which hiding the container
-			    would not reach, and their focus trap would fight the table's. */}
-			{isNodeView && (
-				<Box className="absolute left-4 top-4 z-20">
-					<NodeConfigurator
-						setCreateNodeMode={setCreateNodeMode}
-						createNodeMode={createNodeMode}
-						targetNodeId={targetNodeId}
-						setTargetNodeId={setTargetNodeId}
-					/>
-				</Box>
-			)}
-
 			{hasNoInstances && (
 				<Box className="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center">
 					<Box className="max-w-sm px-6 text-center">
@@ -85,33 +80,23 @@ export const GraphView = () => {
 						<p className="mt-1 text-xs text-gray-400">
 							{textQuery
 								? 'Clear the query to see the full graph again.'
-								: 'Click + on the left, then click anywhere on the canvas.'}
+								: 'Choose Create on the left, then click anywhere on the canvas.'}
 						</p>
 					</Box>
 				</Box>
 			)}
 
-			{/* Rendered without data while loading: unmounting would destroy the vis-network
-			    instance and reset zoom, pan and node positions. */}
-			<VisGraphViewer
-				graphData={graphData}
-				onClickGraph={handleGraphClick}
-				useCaseId={useCaseId}
-				createNodeMode={createNodeMode}
-				connectableClassIds={connectableClassIds}
-				pendingInstanceIds={edits.editedInstanceIds}
-			/>
-
-			{/* What creator mode offers is not visible on the canvas itself, least of all that
-			    it is where relations are drawn. The hint follows how far along the user is. */}
-			{createNodeMode && (
-				<Box className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
-					<Box className="rounded-full bg-gray-900/85 px-4 py-1.5 text-xs text-white shadow-lg">
-						{nodeId
-							? 'Click a second instance to relate the two, or an empty area for a new instance connected to this one.'
-							: 'Click an empty area to create an instance, or click an instance to start a relation.'}
-					</Box>
-				</Box>
+			{/* Nothing to keep across loads: its layout is worked out from the data each time. */}
+			{canvasInput.graphData?.instances && canvasInput.graphData.relations && (
+				<StillGraphViewer
+					instances={canvasInput.graphData.instances}
+					relations={canvasInput.graphData.relations}
+					useCaseId={useCaseId}
+					pendingInstanceIds={canvasInput.pendingInstanceIds}
+					requestedInstanceId={isNodeView ? requested : null}
+					onRequestHandled={clearRequest}
+					onSelectionChange={reportSelection}
+				/>
 			)}
 
 			{/* Laid over the canvas rather than after it: a spinner of its own height would add

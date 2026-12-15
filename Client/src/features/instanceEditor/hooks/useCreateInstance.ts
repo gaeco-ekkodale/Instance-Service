@@ -8,25 +8,41 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { enqueueSnackbar } from 'notistack';
+import { QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
+import { notify } from '../../progress/progressBoard';
 import { InstanceService_Api_Dto_Request_CreateInstance as CreateInstance, InstancesService } from '../../../services/instance';
-import { Route } from '../../../routes/instancesRoute';
+import { graphWrites } from '../../graphWrites/graphWrites';
+
+/** Marks the creates in the mutation cache, where the graph finds them to show them before the server has them. */
+export const createInstanceKey = (useCaseId?: string | null) => ['createInstance', useCaseId] as const;
+
+/**
+ * Stops showing an instance from its create. Done once the create is handled: by then the graph from
+ * the server holds the instance, or the event router did not apply it.
+ */
+const forgetInstanceCreate = (queryClient: QueryClient, useCaseId: string | null | undefined, instanceId: string) => {
+	const cache = queryClient.getMutationCache();
+	cache
+		.findAll({ mutationKey: createInstanceKey(useCaseId) })
+		.filter(mutation => mutation.state.data === instanceId)
+		.forEach(mutation => cache.remove(mutation));
+};
 
 /**
  * Hook to create a new instance/node.
  *
- * The graph is refetched here rather than left to the change notification: that one is coalesced
- * over a window server side, and the node has to appear under the cursor that placed it.
+ * The server records the create and answers at once with the id of the new instance; the event
+ * router applies it, and the instance arrives with the change notification. Until then the graph
+ * shows it from this mutation (see optimisticCreates), until the create is handled.
  *
  * @param useCaseId - The use case ID
- * @returns Mutation for creating an instance
+ * @returns Mutation for creating an instance, resolving to the id of the new instance
  */
 export const useCreateInstance = (useCaseId?: string | null) => {
 	const queryClient = useQueryClient();
-	const { textQuery } = Route.useSearch();
 
 	return useMutation({
+		mutationKey: createInstanceKey(useCaseId),
 		mutationFn: (newNode: CreateInstance) => {
 			if (newNode.properties) {
 				newNode.properties = Object.entries(newNode.properties).reduce((acc, [key, value]) => {
@@ -34,15 +50,21 @@ export const useCreateInstance = (useCaseId?: string | null) => {
 					return acc;
 				}, {} as Record<string, string>);
 			}
-			return InstancesService.createInstance(useCaseId!, newNode);
+			return InstancesService.createInstance(useCaseId!, newNode).then(created => {
+				const id = created.id;
+				if (id)
+					graphWrites.track(created, {
+						instanceIds: [id],
+						onSettled: () => forgetInstanceCreate(queryClient, useCaseId, id),
+					});
+				return id;
+			});
 		},
 		onError: () => {
-			enqueueSnackbar('Error creating new node', { variant: 'error' });
+			notify({ severity: 'error', title: 'Error creating new node' });
 		},
 		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: ['nodesGraph', useCaseId] });
-			queryClient.invalidateQueries({ queryKey: ['filteredNodesGraph', useCaseId, textQuery] });
-			enqueueSnackbar('Node created successfully', { variant: 'success' });
+			notify({ severity: 'info', title: 'Node saved, being applied' });
 		},
 	});
 };

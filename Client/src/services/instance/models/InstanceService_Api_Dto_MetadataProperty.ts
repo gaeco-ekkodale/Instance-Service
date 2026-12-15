@@ -31,6 +31,11 @@ export type InstanceService_Api_Dto_MetadataProperty = {
      */
     value?: string | null;
     /**
+     * Who set the value, as the event router names its effective source: the module, with its
+     * sub-source if it gave one (app-excel-importer/Rooms.xlsx); null when unknown.
+     */
+    source?: string | null;
+    /**
      * The name of the property set that the property belongs to
      */
     propertySetName?: string | null;

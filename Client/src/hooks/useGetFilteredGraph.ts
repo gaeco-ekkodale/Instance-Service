@@ -10,6 +10,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { InstanceService_Api_Dto_Graph as Graph, InstancesService } from '../services/instance';
+import { abortable } from '../services/abortable';
 
 /**
  * Hook to fetch a filtered graph based on a text query.
@@ -20,8 +21,8 @@ import { InstanceService_Api_Dto_Graph as Graph, InstancesService } from '../ser
 export const useGetFilteredGraph = (useCaseId?: string | null, textQuery?: string | null) => {
 	return useQuery({
 		queryKey: ['filteredNodesGraph', useCaseId, textQuery],
-		queryFn: (): Promise<Graph> =>
-			InstancesService.getFilteredGraph(useCaseId ?? '', decodeURIComponent(textQuery ?? '')),
+		queryFn: ({ signal }): Promise<Graph> =>
+			abortable(signal, InstancesService.getFilteredGraph(useCaseId ?? '', decodeURIComponent(textQuery ?? ''))),
 		enabled: !!useCaseId && !!textQuery,
 	});
 };

@@ -9,14 +9,14 @@
 // under that license.
 
 import { ReactNode, useDeferredValue, useMemo } from 'react';
-import { useMaterialReactTable, type MRT_ColumnDef } from 'material-react-table';
+import { useMaterialReactTable, type MRT_ColumnDef } from '@cutting/material-react-table';
 import {
-    InstanceService_Models_Enum_Accessibility as Accessibility,
+    InstanceService_Domain_Models_Enums_Accessibility as Accessibility,
     InstanceService_Api_Dto_Instance as Instance,
 } from '../../../services/instance';
 import { Box, Chip, IconButton, Tooltip } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import { accessibilityDotClasses, bufferEditOnBlur, tableDefaults } from './tableSetup';
+import { accessibilityDotClasses, bufferEditOnBlur, pinnedNameState, tableDefaults, selectableRowProps } from './tableSetup';
 import { INSTANCE_NAME_FIELD, type InstanceEdits } from '../../instances/useInstanceEdits';
 import { CellValue } from './components/CellValue';
 import { BulkDeleteButton } from './components/BulkDeleteButton';
@@ -28,6 +28,10 @@ interface InstanceTableProps {
     edits: InstanceEdits;
     /** Opens the edit dialog of an instance. */
     onOpenInstance: (instanceId: string) => void;
+    /** The instance selected in the module, marked in its row. */
+    selectedInstanceId?: string | null;
+    /** Called with the instance of a clicked row. */
+    onSelectInstance?: (instanceId: string, classificationId?: string | null) => void;
     /** Rendered on the left of the table toolbar. */
     renderToolbarActions?: () => ReactNode;
 }
@@ -42,6 +46,8 @@ export const useInstanceTable = ({
     edits: liveEdits,
     onOpenInstance,
     renderToolbarActions,
+    selectedInstanceId,
+    onSelectInstance,
 }: InstanceTableProps) => {
     // Read at low priority: every keystroke in the edit dialog changes the buffer, and the
     // rows and columns below are built from it. Writing is unaffected by a snapshot that
@@ -100,11 +106,13 @@ export const useInstanceTable = ({
 
     return useMaterialReactTable({
         ...tableDefaults,
+        muiTableBodyRowProps: selectableRowProps(selectedInstanceId, onSelectInstance),
         columns,
         data: rows,
         layoutMode: 'grid',
         enableColumnResizing: true,
         getRowId: row => row.id ?? '',
+        initialState: pinnedNameState('name'),
         renderTopToolbarCustomActions: ({ table }) => (
             <Box className="flex flex-wrap items-center gap-2">
                 {renderToolbarActions?.()}

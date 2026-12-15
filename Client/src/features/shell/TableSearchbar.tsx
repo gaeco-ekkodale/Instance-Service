@@ -29,8 +29,8 @@ function TableSearchbar({ instances }: Readonly<TableSearchbarProps>) {
 	const navigate = useNavigate();
 	const { useCaseId, classificationId, textQuery } = Route.useSearch();
 
-	// Fallback for the initial render, where the table has no rows yet.
-	const { data: graph } = useGetGraph(useCaseId);
+	// Fallback for the initial render, where the table has no rows yet; under a filter, its rows are the filtered graph.
+	const { data: graph } = useGetGraph(useCaseId, !textQuery);
 
 	const options = useMemo(() => {
 		const source = instances.length > 0 ? instances : graph?.instances ?? [];

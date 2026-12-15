@@ -8,13 +8,13 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using FluentAssertions;
-using InstanceService.Api.Tests.Utilities.Faker;
-using InstanceService.Api.Utilities;
-using InstanceService.Models;
-using InstanceService.Models.Enum;
+using Shouldly;
+using Gaeco.Instance.Api.Tests.Utilities.Faker;
+using Gaeco.Instance.Api.Utilities;
+using Gaeco.Instance.Domain.Models;
+using Gaeco.Instance.Domain.Models.Enums;
 
-namespace InstanceService.Api.Tests.Utilities
+namespace Gaeco.Instance.Api.Tests.Utilities
 {
     /// <summary>
     /// Tests for the <see cref="AccessRightHelper"/> class.
@@ -44,22 +44,22 @@ namespace InstanceService.Api.Tests.Utilities
             _accessRightFaker
                 .WithClassificationId(classificationId)
                 .WithUserGroupId(groupIds[0])
-                .WithUseCaseId(useCaseId.ToString())
+                .WithUseCaseId(useCaseId)
                 .WithRight(PropertyRight.Write)
                 .Generate(),
             _accessRightFaker
                 .WithClassificationId(classificationId)
                 .WithUserGroupId(groupIds[1])
-                .WithUseCaseId(useCaseId.ToString())
+                .WithUseCaseId(useCaseId)
                 .WithRight(PropertyRight.Write)
                 .Generate()
         };
 
             // Act
-            var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId.ToString());
+            var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
 
         [Fact]
@@ -78,22 +78,22 @@ namespace InstanceService.Api.Tests.Utilities
             _accessRightFaker
                 .WithClassificationId(classificationId)
                 .WithUserGroupId(groupIds[0])
-                .WithUseCaseId(useCaseId.ToString())
+                .WithUseCaseId(useCaseId)
                 .WithRight(PropertyRight.Read)
                 .Generate(),
             _accessRightFaker
                 .WithClassificationId(classificationId)
                 .WithUserGroupId(groupIds[1])
-                .WithUseCaseId(useCaseId.ToString())
+                .WithUseCaseId(useCaseId)
                 .WithRight(PropertyRight.Write)
                 .Generate()
         };
 
             // Act
-            var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId.ToString());
+            var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -105,7 +105,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -127,7 +127,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -139,7 +139,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>();
 
@@ -147,7 +147,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -159,14 +159,14 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
             _accessRightFaker
                 .WithClassificationId(classificationId)
                 .WithUserGroupId(groupIds[0])
-                .WithUseCaseId(Guid.NewGuid().ToString())
+                .WithUseCaseId(Guid.NewGuid())
                 .WithRight(PropertyRight.Write)
                 .Generate()
         };
@@ -175,7 +175,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -187,7 +187,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -203,7 +203,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -214,7 +214,7 @@ namespace InstanceService.Api.Tests.Utilities
         {
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string>();
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -223,7 +223,7 @@ namespace InstanceService.Api.Tests.Utilities
 
             var result = _accessRightHelper.HasFullControl(classificationId, groupIds, accessRights, useCaseId);
 
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         #endregion HasFullControl
@@ -239,7 +239,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -261,7 +261,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasWrite(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
 
         /// <summary>
@@ -273,7 +273,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -295,7 +295,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasWrite(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -307,7 +307,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>(); // No access rights provided
 
@@ -315,7 +315,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasWrite(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -328,7 +328,7 @@ namespace InstanceService.Api.Tests.Utilities
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var nonMatchingClassificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -344,7 +344,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasWrite(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -356,8 +356,8 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
-            var nonMatchingUseCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
+            var nonMatchingUseCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -373,7 +373,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasWrite(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -385,7 +385,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
             var nonMatchingGroupId = Guid.NewGuid().ToString();
 
             var accessRights = new List<AccessRight>
@@ -402,7 +402,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasWrite(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -413,7 +413,7 @@ namespace InstanceService.Api.Tests.Utilities
         {
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string>();
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -422,7 +422,7 @@ namespace InstanceService.Api.Tests.Utilities
 
             var result = _accessRightHelper.HasWrite(classificationId, groupIds, accessRights, useCaseId);
 
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         #endregion HasWrite
@@ -438,7 +438,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>();
 
@@ -446,7 +446,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasReadOnly(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -458,7 +458,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -474,7 +474,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasReadOnly(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -486,7 +486,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -502,7 +502,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasReadOnly(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
 
         [Fact]
@@ -515,7 +515,7 @@ namespace InstanceService.Api.Tests.Utilities
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var nonMatchingClassificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -531,7 +531,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasReadOnly(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -543,8 +543,8 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
-            var nonMatchingUseCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
+            var nonMatchingUseCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -560,7 +560,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasReadOnly(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -572,7 +572,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
             var nonMatchingGroupId = Guid.NewGuid().ToString();
 
             var accessRights = new List<AccessRight>
@@ -589,7 +589,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasReadOnly(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -601,7 +601,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -623,7 +623,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasReadOnly(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
 
         [Fact]
@@ -634,7 +634,7 @@ namespace InstanceService.Api.Tests.Utilities
         {
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string>();
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -643,7 +643,7 @@ namespace InstanceService.Api.Tests.Utilities
 
             var result = _accessRightHelper.HasReadOnly(classificationId, groupIds, accessRights, useCaseId);
 
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         #endregion HasReadOnly
@@ -659,7 +659,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>();
 
@@ -667,7 +667,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasNone(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
 
         [Fact]
@@ -679,7 +679,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -695,7 +695,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasNone(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -707,7 +707,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -723,7 +723,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasNone(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -735,7 +735,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -757,7 +757,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasNone(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -770,7 +770,7 @@ namespace InstanceService.Api.Tests.Utilities
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var nonMatchingClassificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -786,7 +786,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.HasNone(classificationId, groupIds, accessRights, useCaseId);
 
             // Assert
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
 
         [Fact]
@@ -797,7 +797,7 @@ namespace InstanceService.Api.Tests.Utilities
         {
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string>();
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -806,7 +806,7 @@ namespace InstanceService.Api.Tests.Utilities
 
             var result = _accessRightHelper.HasNone(classificationId, groupIds, accessRights, useCaseId);
 
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
 
         #endregion HasNone
@@ -818,7 +818,7 @@ namespace InstanceService.Api.Tests.Utilities
         {
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -829,9 +829,9 @@ namespace InstanceService.Api.Tests.Utilities
 
             var filteredRights = _accessRightHelper.GetFilteredAccessRights(classificationId, groupIds, accessRights, useCaseId);
 
-            filteredRights.Should().HaveCount(2);
-            filteredRights.Should().Contain(x => x.UserGroupId.ToString() == groupIds.First());
-            filteredRights.Should().Contain(x => x.UserGroupId.ToString() == groupIds.Last());
+            filteredRights.Count().ShouldBe(2);
+            filteredRights.ShouldContain(x => x.UserGroupId.ToString() == groupIds.First());
+            filteredRights.ShouldContain(x => x.UserGroupId.ToString() == groupIds.Last());
         }
 
         [Fact]
@@ -839,7 +839,7 @@ namespace InstanceService.Api.Tests.Utilities
         {
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -848,7 +848,7 @@ namespace InstanceService.Api.Tests.Utilities
 
             var filteredRights = _accessRightHelper.GetFilteredAccessRights(classificationId, groupIds, accessRights, useCaseId);
 
-            filteredRights.Should().BeEmpty();
+            filteredRights.ShouldBeEmpty();
         }
 
         [Fact]
@@ -856,13 +856,13 @@ namespace InstanceService.Api.Tests.Utilities
         {
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>();
 
             var filteredRights = _accessRightHelper.GetFilteredAccessRights(classificationId, groupIds, accessRights, useCaseId);
 
-            filteredRights.Should().BeEmpty();
+            filteredRights.ShouldBeEmpty();
         }
 
         [Fact]
@@ -870,7 +870,7 @@ namespace InstanceService.Api.Tests.Utilities
         {
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string>();
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
 
             var accessRights = new List<AccessRight>
         {
@@ -879,7 +879,7 @@ namespace InstanceService.Api.Tests.Utilities
 
             var filteredRights = _accessRightHelper.GetFilteredAccessRights(classificationId, groupIds, accessRights, useCaseId);
 
-            filteredRights.Should().BeEmpty();
+            filteredRights.ShouldBeEmpty();
         }
 
         #endregion GetFilteredAccessRights
@@ -895,7 +895,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
             var propertyKey = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Country";
 
             var accessRights = new List<AccessRight>();
@@ -904,7 +904,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.CanUpdate(classificationId, groupIds, accessRights, useCaseId, propertyKey);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -916,7 +916,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
             var propertyKey = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Country";
 
             var accessRights = new List<AccessRight>
@@ -934,7 +934,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.CanUpdate(classificationId, groupIds, accessRights, useCaseId, propertyKey);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -946,7 +946,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
             var propertyKey = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Country";
 
             var accessRights = new List<AccessRight>
@@ -964,7 +964,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.CanUpdate(classificationId, groupIds, accessRights, useCaseId, propertyKey);
 
             // Assert
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
 
         [Fact]
@@ -977,7 +977,7 @@ namespace InstanceService.Api.Tests.Utilities
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var nonMatchingClassificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall";
             var groupIds = new List<string> { Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
             var propertyKey = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Country";
 
             var accessRights = new List<AccessRight>
@@ -995,7 +995,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.CanUpdate(classificationId, groupIds, accessRights, useCaseId, propertyKey);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -1007,8 +1007,8 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
-            var nonMatchingUseCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
+            var nonMatchingUseCaseId = Guid.NewGuid();
             var propertyKey = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Country";
 
             var accessRights = new List<AccessRight>
@@ -1026,7 +1026,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.CanUpdate(classificationId, groupIds, accessRights, useCaseId, propertyKey);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         [Fact]
@@ -1038,7 +1038,7 @@ namespace InstanceService.Api.Tests.Utilities
             // Arrange
             var classificationId = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcActor";
             var groupIds = new List<string> { Guid.NewGuid().ToString() };
-            var useCaseId = Guid.NewGuid().ToString();
+            var useCaseId = Guid.NewGuid();
             var nonMatchingGroupId = Guid.NewGuid().ToString();
             var propertyKey = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/Country";
 
@@ -1056,7 +1056,7 @@ namespace InstanceService.Api.Tests.Utilities
             var result = _accessRightHelper.CanUpdate(classificationId, groupIds, accessRights, useCaseId, propertyKey);
 
             // Assert
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
 
         #endregion CanUpdate

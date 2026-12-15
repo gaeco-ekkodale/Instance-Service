@@ -10,7 +10,7 @@
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '../../../progress/progressBoard'
 import {
 	Button,
 	Dialog,
@@ -19,9 +19,9 @@ import {
 	DialogContentText,
 	DialogTitle,
 } from '@mui/material'
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
-import { InstancesService } from '../../../../services/instance'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import { INSTANCE_QUERY_KEYS } from '../../../instances/useInstanceEdits'
+import { deleteInstancesTracked } from '../../../graphWrites/trackedWrites'
 
 /** How many names the confirmation lists before summarising the rest. */
 const MAX_LISTED_NAMES = 5
@@ -36,15 +36,15 @@ interface BulkDeleteButtonProps {
 	/** The rows currently selected in the table. */
 	instances: DeletableInstance[]
 	/**
-	 * Called after the deletions ran with the ids that are actually gone, to clear the
-	 * selection and to drop whatever was still buffered for them.
+	 * Called after the deletes were recorded with their ids, to clear the selection and to drop
+	 * whatever was still buffered for them.
 	 */
 	onDeleted: (deletedIds: string[]) => void
 }
 
 /**
- * Deletes the selected instances after a confirmation naming them.
- * Instances holding read-only data are rejected by the server and reported as failures.
+ * Deletes the selected instances after a confirmation naming them (see deleteInstancesTracked).
+ * Instances holding read-only data are refused by the server and reported as failures.
  */
 export const BulkDeleteButton = ({
 	useCaseId,
@@ -64,15 +64,10 @@ export const BulkDeleteButton = ({
 		setConfirmOpen(false)
 		setIsDeleting(true)
 
-		const deletedIds: string[] = []
-		for (const instance of instances) {
-			try {
-				await InstancesService.deleteInstance(useCaseId!, instance.id)
-				deletedIds.push(instance.id)
-			} catch {
-				// Counted below; the instance stays, so its buffered edits stay too.
-			}
-		}
+		// One change batch: the event router applies all or none. What could not be sent stays,
+		// so its buffered edits stay too.
+		const unsent = new Set(await deleteInstancesTracked(useCaseId!, instances.map(instance => instance.id)))
+		const deletedIds = instances.map(instance => instance.id).filter(id => !unsent.has(id))
 
 		const failed = instances.length - deletedIds.length
 
@@ -81,11 +76,11 @@ export const BulkDeleteButton = ({
 		INSTANCE_QUERY_KEYS.forEach(key => queryClient.invalidateQueries({ queryKey: [key] }))
 
 		if (failed > 0) {
-			toast.error(
-				`${failed} of ${instances.length} instances could not be deleted - they hold read-only data or you lack the rights`,
-			)
-		} else {
-			toast.success(instances.length === 1 ? 'Instance deleted' : `${instances.length} instances deleted`)
+			notify({
+				severity: 'error',
+				title: `${failed} of ${instances.length} instances could not be deleted`,
+				detail: 'They hold read-only data or you lack the rights.',
+			})
 		}
 	}
 
@@ -95,7 +90,7 @@ export const BulkDeleteButton = ({
 				size="small"
 				variant="contained"
 				color="error"
-				startIcon={<DeleteOutlineIcon />}
+				startIcon={<DeleteOutlinedIcon />}
 				disabled={isDeleting || !useCaseId}
 				onClick={() => setConfirmOpen(true)}
 			>
@@ -110,7 +105,7 @@ export const BulkDeleteButton = ({
 					<DialogContentText>
 						{listedNames.join(', ')}
 						{remaining > 0 && ` and ${remaining} more`}
-						{' — these and all their connections are removed permanently.'}
+						{' — these are deleted with their relations. An instance another source, e.g. an import, still delivers stays and can only be deleted there.'}
 					</DialogContentText>
 				</DialogContent>
 				<DialogActions>

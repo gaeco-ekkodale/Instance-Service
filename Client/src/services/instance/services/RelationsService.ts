@@ -12,23 +12,51 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { InstanceService_Api_Dto_GraphWriteResponse } from '../models/InstanceService_Api_Dto_GraphWriteResponse';
+import type { InstanceService_Api_Dto_RelationChangesResult } from '../models/InstanceService_Api_Dto_RelationChangesResult';
+import type { InstanceService_Api_Dto_Request_RelationChanges } from '../models/InstanceService_Api_Dto_Request_RelationChanges';
 import type { InstanceService_Api_Dto_Request_CreateRelation } from '../models/InstanceService_Api_Dto_Request_CreateRelation';
 import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class RelationsService {
     /**
+     * Removes and creates relations together, with an outcome per relation.
+     * @param useCaseId The id of the use case, bound from the route only.
+     * @param requestBody The changes.
+     * @returns InstanceService_Api_Dto_RelationChangesResult Recorded for the event router as one batch (202), or every change was skipped (200).
+     * @throws ApiError
+     */
+    public static applyRelationChanges(
+        useCaseId: string,
+        requestBody: InstanceService_Api_Dto_Request_RelationChanges,
+    ): CancelablePromise<InstanceService_Api_Dto_RelationChangesResult> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/{useCaseId}/Instances/relations/changes',
+            path: {
+                'useCaseId': useCaseId,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Bad Request`,
+                401: `Unauthorized`,
+            },
+        });
+    }
+    /**
      * Create a single relation between two nodes.
      * Subject - has Relation -> Object
      * @param useCaseId The use case ID.
      * @param requestBody The relation to create, identified by the subject id, the object id and the canonical ontology property URI.
-     * @returns void
+     * @returns InstanceService_Api_Dto_GraphWriteResponse Recorded for the event router.
      * @throws ApiError
      */
     public static createRelation(
         useCaseId: string,
         requestBody?: InstanceService_Api_Dto_Request_CreateRelation,
-    ): CancelablePromise<void> {
+    ): CancelablePromise<InstanceService_Api_Dto_GraphWriteResponse> {
         return __request(OpenAPI, {
             method: 'POST',
             url: '/{useCaseId}/Instances/relation',
@@ -46,13 +74,13 @@ export class RelationsService {
      * Create multiple relations between nodes based on triples of subject id, object id and predicate URI.
      * @param useCaseId The use case ID.
      * @param requestBody The relations to create.
-     * @returns void
+     * @returns InstanceService_Api_Dto_GraphWriteResponse Recorded for the event router.
      * @throws ApiError
      */
     public static createRelations(
         useCaseId: string,
         requestBody?: Array<InstanceService_Api_Dto_Request_CreateRelation>,
-    ): CancelablePromise<void> {
+    ): CancelablePromise<InstanceService_Api_Dto_GraphWriteResponse> {
         return __request(OpenAPI, {
             method: 'POST',
             url: '/{useCaseId}/Instances/relations',
@@ -70,19 +98,23 @@ export class RelationsService {
      * Deletes all relations of the instance with the specified id.
      * @param useCaseId The use case ID.
      * @param instanceId The id of the instance, whose relations are to be deleted.
-     * @returns void
+     * @returns InstanceService_Api_Dto_GraphWriteResponse Recorded for the event router.
      * @throws ApiError
      */
     public static deleteRelations(
         useCaseId: string,
         instanceId: string,
-    ): CancelablePromise<void> {
+        version?: number,
+    ): CancelablePromise<InstanceService_Api_Dto_GraphWriteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
             url: '/{useCaseId}/Instances/{instanceId}/relations',
             path: {
                 'useCaseId': useCaseId,
                 'instanceId': instanceId,
+            },
+            query: {
+                'version': version,
             },
             errors: {
                 401: `Unauthorized`,
@@ -96,7 +128,7 @@ export class RelationsService {
      * @param instanceId The id of the subject instance that uses the relation
      * @param objectId The id of the object instance that uses the relation
      * @param predicateUri The canonical ontology property URI identifying the relation
-     * @returns void
+     * @returns InstanceService_Api_Dto_GraphWriteResponse Recorded for the event router.
      * @throws ApiError
      */
     public static deleteRelation(
@@ -104,7 +136,8 @@ export class RelationsService {
         instanceId: string,
         objectId?: string,
         predicateUri?: string,
-    ): CancelablePromise<void> {
+        subjectVersion?: number,
+    ): CancelablePromise<InstanceService_Api_Dto_GraphWriteResponse> {
         return __request(OpenAPI, {
             method: 'DELETE',
             url: '/{useCaseId}/Instances/{instanceId}/relation',
@@ -115,6 +148,7 @@ export class RelationsService {
             query: {
                 'objectId': objectId,
                 'predicateUri': predicateUri,
+                'subjectVersion': subjectVersion,
             },
             errors: {
                 401: `Unauthorized`,

@@ -8,28 +8,38 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { Box } from '@mui/material';
-import { useEffect } from 'react';
+import { Box, Paper } from '@mui/material';
 import EmptyState from '../components/EmptyState';
 import { InstancesProvider } from '../features/instances/InstancesProvider';
 import { useInstances } from '../features/instances/instancesContext';
 import AppHeader from '../features/shell/AppHeader';
+import { useUseCases } from '../features/shell/useUseCases';
+import { HeaderSlotProvider } from '../features/shell/headerSlot';
 import Tour from '../features/tour/Tour';
 import { TOUR_KEY, TOUR_MODULE_NAME, TOUR_PANELS } from '../features/tour/tourContent';
 import { GraphView } from '../features/views/graph/GraphView';
+import { NavigationView } from '../features/views/navigation/NavigationView';
 import { TableView } from '../features/views/table/TableView';
 
 /**
- * Both views of the instances, side by side in the DOM and switched by the header. They stay
- * mounted, so switching keeps the graph layout as well as the table's sorting and filters.
+ * The views of the instances, switched by the header. Graph and table stay mounted, so switching
+ * keeps the graph layout as well as the table's sorting and filters; the navigation view is mounted
+ * while shown and opens on the selected instance.
  */
 function Views() {
-	const { useCaseId, isNodeView, setCreateNodeMode } = useInstances();
+	const { useCaseId, view } = useInstances();
+	const { data: useCases } = useUseCases();
 
-	// Leaving the canvas ends a half-finished create, which the table cannot continue.
-	useEffect(() => {
-		if (!isNodeView) setCreateNodeMode(false);
-	}, [isNodeView, setCreateNodeMode]);
+	if (!useCaseId && useCases?.length === 0)
+		return (
+			<Box className="flex flex-1 justify-center pt-40">
+				<EmptyState
+					title="No use case available"
+					description="This app has no use case assigned, or your user groups have no rights in the use cases assigned to it."
+					footnote="An admin assigns use cases to the app instance in PlatformConfig."
+				/>
+			</Box>
+		);
 
 	if (!useCaseId)
 		return (
@@ -43,12 +53,19 @@ function Views() {
 
 	return (
 		<Box className="relative min-h-0 flex-1">
-			<Box className={`h-full ${isNodeView ? '' : 'hidden'}`}>
+			<Box className={`h-full ${view === 'graph' ? '' : 'hidden'}`}>
 				<GraphView />
 			</Box>
-			<Box className={`h-full p-3 ${isNodeView ? 'hidden' : ''}`}>
+			<Box className={`h-full p-3 ${view === 'table' ? '' : 'hidden'}`}>
 				<TableView />
 			</Box>
+			{view === 'navigation' && (
+				<Box className="h-full p-3">
+					<Paper elevation={2} className="h-full overflow-hidden rounded-md">
+						<NavigationView />
+					</Paper>
+				</Box>
+			)}
 		</Box>
 	);
 }
@@ -61,10 +78,12 @@ function InstancesPage() {
 			<Tour tourKey={TOUR_KEY} moduleName={TOUR_MODULE_NAME} panels={TOUR_PANELS} />
 
 			{/* The host navigation takes the first 4rem of the viewport. */}
-			<Box className="flex h-[calc(100vh-4rem)] flex-col">
-				<AppHeader />
-				<Views />
-			</Box>
+			<HeaderSlotProvider>
+				<Box className="flex h-[calc(100vh-4rem)] flex-col">
+					<AppHeader />
+					<Views />
+				</Box>
+			</HeaderSlotProvider>
 		</InstancesProvider>
 	);
 }

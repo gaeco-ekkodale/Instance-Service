@@ -16,8 +16,8 @@ import {
 	type MRT_Cell,
 	type MRT_RowData,
 	type MRT_TableInstance,
-} from 'material-react-table';
-import { InstanceService_Models_Enum_Accessibility as Accessibility } from '../../../services/instance';
+} from '@cutting/material-react-table';
+import { InstanceService_Domain_Models_Enums_Accessibility as Accessibility } from '../../../services/instance';
 import { InstanceEdits } from '../../instances/useInstanceEdits';
 
 /** Hover hint of an editable cell. Inlined, so the grid needs no request to draw itself. */
@@ -42,9 +42,12 @@ export const tableDefaults = {
 	positionToolbarAlertBanner: 'bottom' as const,
 	enableStickyHeader: true,
 	enableColumnPinning: true,
+	// Fewer toolbar icons: the density stays compact, the table already fills its card.
+	enableDensityToggle: false,
+	enableFullScreenToggle: false,
 	initialState: {
 		density: 'compact' as const,
-		columnPinning: { right: ['mrt-row-actions'] },
+		columnPinning: { end: ['mrt-row-actions'] },
 	},
 	muiTablePaperProps: {
 		elevation: 0,
@@ -64,12 +67,18 @@ export const tableDefaults = {
 			maxHeight: 'none',
 			overflow: 'auto',
 
-			// Ruled like a spreadsheet, so a value is read against its own column and row.
-			'& th, & td': {
-				borderRight: `1px solid ${theme.palette.divider}`,
-				borderBottom: `1px solid ${theme.palette.divider}`,
+			// Rows ruled only between them; the header small and quiet, so the values carry the table.
+			'& th, & td': { borderBottom: `1px solid ${theme.palette.divider}` },
+			'& thead th': {
+				backgroundColor: theme.palette.background.paper,
+				color: theme.palette.text.secondary,
+				fontSize: theme.typography.caption.fontSize,
+				fontWeight: 600,
 			},
-			'& thead th': { backgroundColor: theme.palette.grey[100] },
+			// material-react-table draws pinned cells 97 % opaque over a near white layer; what scrolls
+			// beneath them would shine through.
+			'& th[data-pinned="true"], & td[data-pinned="true"]': { opacity: 1 },
+			'& thead th[data-pinned="true"]::before': { backgroundColor: theme.palette.background.paper },
 
 			// What a double click reaches, shown as a pencil on hover. The attribute is set only
 			// on cells that are actually editable right now. Drawn as a background rather than a
@@ -105,7 +114,7 @@ export const tableDefaults = {
 		// Drives the hover tint and the pencil, both styled on the container above. Dropped
 		// while the editor is open, where they would sit on top of the input.
 		'data-editable':
-			(table.getState().editingCell?.id !== cell.id && isCellEditable({ cell, table })) || undefined,
+			(table.state.editingCell?.id !== cell.id && isCellEditable({ cell, table })) || undefined,
 		// Enter and F2 open the editor of the focused cell, next to the double click.
 		onKeyDown: (event: KeyboardEvent<HTMLTableCellElement>) => {
 			if (event.key !== 'Enter' && event.key !== 'F2') return;
@@ -114,6 +123,12 @@ export const tableDefaults = {
 		},
 	}),
 };
+
+/** Initial state with the selection and the name pinned left, so a row keeps its name while scrolling sideways. */
+export const pinnedNameState = (nameColumnId: string) => ({
+	...tableDefaults.initialState,
+	columnPinning: { start: ['mrt-row-select', nameColumnId], end: ['mrt-row-actions'] },
+});
 
 /**
  * Left-aligns a property set header over its first column instead of centering it
@@ -168,16 +183,30 @@ export const bufferEditOnChange = (
  * user may do with the instance.
  */
 export const accessibilityDotClasses = (accessibility?: Accessibility | null): string => {
-	const base = 'w-3 h-3 rounded-full inline-block mr-2 shadow border-2';
+	const base = 'w-2 h-2 rounded-full inline-block mr-1.5 shrink-0';
 
 	switch (accessibility) {
 		case 'ReadOnly':
-			return `${base} bg-red-300 border-red-400`;
+			return `${base} bg-red-400`;
 		case 'FullControl':
-			return `${base} bg-green-200 border-green-400`;
+			return `${base} bg-green-500`;
 		case 'ReadWrite':
-			return `${base} bg-yellow-100 border-yellow-400`;
+			return `${base} bg-amber-400`;
 		default:
-			return `${base} bg-gray-400 border-gray-500`;
+			return `${base} bg-gray-400`;
 	}
 };
+
+/**
+ * Marks the row of the instance selected in the module and reports a clicked row as the selection,
+ * which the viewers of the host follow.
+ */
+export const selectableRowProps =
+	<TRow extends { id?: string | null; classificationId?: string | null }>(
+		selectedInstanceId: string | null | undefined,
+		onSelectInstance: ((instanceId: string, classificationId?: string | null) => void) | undefined,
+	) =>
+	({ row }: { row: { original: TRow } }) => ({
+		selected: !!selectedInstanceId && row.original.id === selectedInstanceId,
+		onClick: () => row.original.id && onSelectInstance?.(row.original.id, row.original.classificationId),
+	});

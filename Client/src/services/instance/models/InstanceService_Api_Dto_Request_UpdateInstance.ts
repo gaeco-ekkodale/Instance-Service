@@ -17,12 +17,16 @@
  */
 export type InstanceService_Api_Dto_Request_UpdateInstance = {
     /**
-     * The name of the node.
+     * The name of the node, or null to leave it.
      */
     name?: string | null;
     /**
-     * The key value pairs that should be added as attributes to the node.
+     * The values that changed, and only those, keyed by property id or name.
      */
     properties?: Record<string, string> | null;
+    /**
+     * The version of the node the client loaded.
+     */
+    version?: number | null;
 };
 

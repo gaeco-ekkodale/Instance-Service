@@ -9,7 +9,7 @@
 // under that license.
 
 import { UserManager, WebStorageStateStore } from "oidc-client-ts";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { AuthProvider, useAuth } from "react-oidc-context";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import App from "./App";
@@ -66,7 +66,9 @@ const userManager = new UserManager({
  */
 const AuthenticatedApp = () => {
   const auth = useAuth();
-  const [hasTriedSignin, setHasTriedSignin] = useState(false);
+  const { isAuthenticated, activeNavigator, isLoading, signinRedirect } = auth;
+  // Only read by the effect below, never rendered - so a ref instead of state.
+  const hasTriedSignin = useRef(false);
 
   // Effect to check authentication status
   useEffect(() => {
@@ -74,17 +76,17 @@ const AuthenticatedApp = () => {
     if (
       test_with_auth &&
       !(
-        auth.isAuthenticated || // Not authenticated
-        auth.activeNavigator || // No active navigation
-        auth.isLoading || // Not in loading state
-        hasTriedSignin // No login attempt yet
+        isAuthenticated || // Not authenticated
+        activeNavigator || // No active navigation
+        isLoading || // Not in loading state
+        hasTriedSignin.current // No login attempt yet
       )
     ) {
       // Redirect to login
-      auth.signinRedirect();
-      setHasTriedSignin(true);
+      hasTriedSignin.current = true;
+      signinRedirect();
     }
-  }, [auth.isAuthenticated, auth.activeNavigator, auth.isLoading]);
+  }, [isAuthenticated, activeNavigator, isLoading, signinRedirect]);
 
   return (
     <Routes>

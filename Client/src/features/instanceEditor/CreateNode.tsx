@@ -12,10 +12,10 @@ import { Box, Button, Chip, Typography, Collapse } from '@mui/material';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ClassificationSearch from './components/ClassificationSearch';
 import { Route } from '../../routes/instancesRoute';
-import { Classification } from '../../services/access';
 import { CreateWithRelationship } from './components/CreateWithRelationship';
 import {
-	InstanceService_Models_Enum_Direction as Direction,
+	type InstanceService_Domain_Models_Classification as Classification,
+	InstanceService_Domain_Models_Enums_Direction as Direction,
 	type InstanceService_Api_Dto_Ontology_RelationDTO as RelationDTO,
 } from '../../services/instance';
 import GuidelinePropertyEditor from './GuidelinePropertyEditor';
@@ -28,9 +28,11 @@ interface CreateNodeProps {
 	setModalTitle: (name: string) => void;
 	targetNodeId?: string | null;
 	setTargetNodeId: (nodeId: string | undefined) => void;
+	/** The classification of the new instance, chosen beforehand; the type search is then not shown. */
+	classificationId?: string | null;
 }
 
-export const CreateNode = ({ setModalTitle, targetNodeId, setTargetNodeId }: CreateNodeProps) => {
+export const CreateNode = ({ setModalTitle, targetNodeId, setTargetNodeId, classificationId }: CreateNodeProps) => {
 	const { useCaseId, nodeId } = Route.useSearch();
 	const [relation, setRelationState] = useState<RelationDTO | null>(null);
 	const [selectedDirection, setSelectedDirection] = useState<Direction | null>(null);
@@ -70,18 +72,38 @@ export const CreateNode = ({ setModalTitle, targetNodeId, setTargetNodeId }: Cre
 	}, [classifications, connectableClassIds, nodeId]);
 
 	const [selectedClassification, setSelectedClassification] = useState<Classification | null>(null);
-	const [newProperties, setNewProperties] = useState<Record<string, any>>({});
+	// A classification chosen beforehand is taken over once the classifications are loaded.
+	const preset = classificationId ? (classifications?.classifications ?? []).find(c => c.id === classificationId) ?? null : null;
+	if (preset && !selectedClassification) setSelectedClassification(preset);
+	const [newProperties, setNewProperties] = useState<Record<string, unknown>>({});
 	const [newName, setNewName] = useState<string>('');
 
-	useEffect(() => {
+	// What is being created follows the nodes and the type picked. The name is only suggested
+	// from it and can be edited afterwards, so both are adjusted while rendering whenever their
+	// sources change - instead of in an effect, which would first render the stale values.
+	const [nameSources, setNameSources] = useState<readonly unknown[] | null>(null);
+	if (
+		nameSources === null ||
+		nameSources[0] !== selectedClassification ||
+		nameSources[1] !== targetNodeMetadata ||
+		nameSources[2] !== sourceNodeMetadata
+	) {
+		setNameSources([selectedClassification, targetNodeMetadata, sourceNodeMetadata]);
 		if (targetNodeMetadata && sourceNodeMetadata) {
 			setHasNoTargetNode(false);
-			setModalTitle(`Create Relation from ${sourceNodeMetadata.classificationName} to ${targetNodeMetadata.classificationName}`);
 			setNewName(targetNodeMetadata.classificationName ?? '');
 		} else if (selectedClassification && selectedClassification.name) {
 			setHasNoTargetNode(true);
-			setModalTitle(`Create ${selectedClassification.name}`);
 			setNewName(selectedClassification.name);
+		}
+	}
+
+	// The title belongs to the surrounding modal, so it is handed up from an effect.
+	useEffect(() => {
+		if (targetNodeMetadata && sourceNodeMetadata) {
+			setModalTitle(`Create Relation from ${sourceNodeMetadata.classificationName} to ${targetNodeMetadata.classificationName}`);
+		} else if (selectedClassification && selectedClassification.name) {
+			setModalTitle(`Create ${selectedClassification.name}`);
 		} else {
 			setModalTitle('Create Instance');
 		}
@@ -90,11 +112,23 @@ export const CreateNode = ({ setModalTitle, targetNodeId, setTargetNodeId }: Cre
 	const [open, setOpen] = useState(true);
 	const [topCollapsed, setTopCollapsed] = useState(false);
 
-	useEffect(() => {
+	// Collapses the type & connection section once it is complete. It can still be toggled by
+	// hand, so this only happens when one of its inputs changes.
+	const sourceClassificationId = sourceNodeMetadata?.classificationId;
+	const [collapseSources, setCollapseSources] = useState<readonly unknown[] | null>(null);
+	if (
+		collapseSources === null ||
+		collapseSources[0] !== selectedClassification ||
+		collapseSources[1] !== relation ||
+		collapseSources[2] !== hasNoTargetNode ||
+		collapseSources[3] !== nodeId ||
+		collapseSources[4] !== sourceClassificationId
+	) {
+		setCollapseSources([selectedClassification, relation, hasNoTargetNode, nodeId, sourceClassificationId]);
 		const classOk = !hasNoTargetNode || !!selectedClassification;
-		const relationOk = !nodeId || !sourceNodeMetadata?.classificationId || !!relation;
+		const relationOk = !nodeId || !sourceClassificationId || !!relation;
 		setTopCollapsed(classOk && relationOk && (!!selectedClassification || !hasNoTargetNode));
-	}, [selectedClassification, relation, hasNoTargetNode, nodeId, sourceNodeMetadata?.classificationId]);
+	}
 
 	const { mutateAsync: createNodeHandler } = useCreateInstance(useCaseId);
 	const { mutateAsync: createRelationHandler } = useCreateRelation(useCaseId);
@@ -116,12 +150,13 @@ export const CreateNode = ({ setModalTitle, targetNodeId, setTargetNodeId }: Cre
 		setTargetNodeId,
 	});
 
-	const encodedClassificationId = encodeURIComponent(selectedClassification?.id!);
-	const encodedTargetNodeClassificationId = encodeURIComponent(targetNodeMetadata?.classificationId!);
+	const encodedClassificationId = encodeURIComponent(String(selectedClassification?.id));
+	const encodedTargetNodeClassificationId = encodeURIComponent(String(targetNodeMetadata?.classificationId));
 
 	return (
 		<Box className="flex flex-col min-h-0 flex-1 p-2 w-full max-w-7xl mx-auto">
-			{/* Collapsible type & connection section */}
+			{/* Collapsible type & connection section; not needed for a standalone instance of a chosen classification. */}
+			{!classificationId && (
 			<Box className="shrink-0">
 				<Box
 					onClick={() => setTopCollapsed(p => !p)}
@@ -178,6 +213,7 @@ export const CreateNode = ({ setModalTitle, targetNodeId, setTargetNodeId }: Cre
 					</Box>
 				</Collapse>
 			</Box>
+			)}
 			{selectedClassification && (
 				<>
 					<Box className="shrink-0">
@@ -214,7 +250,7 @@ export const CreateNode = ({ setModalTitle, targetNodeId, setTargetNodeId }: Cre
 				</>
 			)}
 			<Box className="shrink-0 flex flex-row justify-end mt-2">
-                <Button variant="contained" color="secondary" onClick={handleCreate} disabled={!hasNoTargetNode && !relation}>
+                <Button variant="contained" color="secondary" onClick={handleCreate} disabled={(!hasNoTargetNode && !relation) || (!!classificationId && !selectedClassification)}>
                     {`Create ${hasNoTargetNode ? 'Node' : 'Relation'}`}
                 </Button>
             </Box>

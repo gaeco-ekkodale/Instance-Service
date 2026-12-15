@@ -1,10 +1,16 @@
 # Instance Service
 
-Der Instance Service ist verantwortlich für die Verwaltung und Klassifizierung von BIM-Instanzen im Gaeco-Ökosystem. Er stellt eine API zur Verfügung, über die Instanzen abgerufen, erstellt und klassifiziert werden können. Instanzdaten werden über eine Gremlin/TinkerPop-kompatible Graphdatenbank, aktuell ArcadeDB, sowie PostgreSQL persistiert; Ontologie- und Guideline-Artefakte werden aus MinIO geladen. Import-Events werden über Kafka konsumiert.
+Shows and edits the building data of a use case: nodes, their properties and their relations, as a
+graph, a table and a navigation view. Reads the graph from the event router and sends every edit to
+its inbox.
 
-## Enthaltene Dienste
+- **instance-server**: the API, reached through Traefik at `INSTANCE_SERVER_HOSTNAME`.
+- **instance-client**: the App *Instances* in the menu, mounted at `MOUNT_ROUTE`.
+- **instance-properties-viewer**: the viewer *Properties* in the viewer bar: name, properties and
+  relations of the selected instance, edited and saved there. Same image as `instance-client`.
+- **instance-postgres**: PostgreSQL for values, memberships, projections and the outbox.
+- **instance-arcadedb**: ArcadeDB with the Gremlin server, for vertices and edges.
 
-- **Instance Server** (`instance-server`) – .NET Backend, erreichbar über Traefik unter `INSTANCE_SERVER_HOSTNAME`
-- **Instance Client** (`instance-client`) – Vue-Frontend, eingebunden unter dem Pfad `MOUNT_ROUTE`
-- **instance-postgres** – PostgreSQL-Datenbank für den Instance Service
-- **instance-arcadedb** – ArcadeDB mit aktiviertem Gremlin-Server für die Instanzklassifizierung
+After the install, an admin assigns use cases to the app `core-instance` (Platform Config) and gives
+user groups rights on classifications in them (Access rights). The role `admin` of the client
+`core-instance` may see deactivated classifications and delete their instances.

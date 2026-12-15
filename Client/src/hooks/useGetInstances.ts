@@ -10,6 +10,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { InstancesService } from '../services/instance';
+import { abortable } from '../services/abortable';
 
 /**
  * Hook to fetch multiple instances' metadata.
@@ -20,7 +21,7 @@ import { InstancesService } from '../services/instance';
 export const useGetInstances = (useCaseId?: string | null, instanceIds?: string[]) => {
 	return useQuery({
 		queryKey: ['nodesMetaData', instanceIds, useCaseId],
-		queryFn: () => InstancesService.getInstancesMetadata(useCaseId!, instanceIds),
-		enabled: !!useCaseId && instanceIds?.length! > 0,
+		queryFn: ({ signal }) => abortable(signal, InstancesService.getInstancesMetadata(useCaseId!, instanceIds ?? [])),
+		enabled: !!useCaseId && (instanceIds?.length ?? 0) > 0,
 	});
 };

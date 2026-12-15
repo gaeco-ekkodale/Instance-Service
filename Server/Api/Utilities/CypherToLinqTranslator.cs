@@ -8,13 +8,10 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using Lucene.Net.Analysis.Compound.Hyphenation;
-using Microsoft.IdentityModel.Tokens;
-using System.Reactive.Joins;
 using System.Text.RegularExpressions;
-using static InstanceService.Api.Utilities.CypherToLinqTranslator;
+using static Gaeco.Instance.Api.Utilities.CypherToLinqTranslator;
 
-namespace InstanceService.Api.Utilities;
+namespace Gaeco.Instance.Api.Utilities;
 
 /// <summary>
 /// Interface for translating a Cypher query into Linq.
@@ -135,11 +132,11 @@ public class CypherToLinqTranslator() : ICypherToLinqTranslator
         var StringContents = ExtractStringContent(statement);
         var NoStringCypher = RemoveStringContent(statement);
 
-        if (!userInput.Subject.IsNullOrEmpty())
+        if (!string.IsNullOrEmpty(userInput.Subject))
             NoStringCypher = Regex.Replace(NoStringCypher, $@"(\s+|^){userInput.Subject}\.", $" {variableNames.Subject}.");
-        if (!userInput.Predicate.IsNullOrEmpty())
+        if (!string.IsNullOrEmpty(userInput.Predicate))
             NoStringCypher = Regex.Replace(NoStringCypher, $@"(\s+|^){userInput.Predicate}\.", $" {variableNames.Predicate}.");
-        if (!userInput.Object.IsNullOrEmpty())
+        if (!string.IsNullOrEmpty(userInput.Object))
             NoStringCypher = Regex.Replace(NoStringCypher, $@"(\s+|^){userInput.Object}\.", $" {variableNames.Object}.");
 
         return AddStringContents(NoStringCypher, StringContents);
@@ -202,7 +199,7 @@ public class CypherToLinqTranslator() : ICypherToLinqTranslator
         var StringContents = ExtractStringContent(cypher);
         var NoStringCypher = RemoveStringContent(cypher);
 
-        var property = nameof(Models.Instance.Properties);
+        var property = nameof(Domain.Models.Instance.Properties);
 
         var result = Regex.Replace(
             NoStringCypher,
@@ -285,7 +282,7 @@ public class CypherToLinqTranslator() : ICypherToLinqTranslator
     private RelationVariableNames ExtractUserInput(string textQuery)
     {
         var matchLine = ExtractCmd(textQuery, _allowedCmds[(int)Cmds.Match]);
-        if (matchLine.IsNullOrEmpty())
+        if (string.IsNullOrEmpty(matchLine))
             throw new ArgumentException("Match is to be used a single time.");
         var nodes = ExtractNodes(matchLine);
         var direction = ExtractDirection(matchLine);
@@ -354,7 +351,7 @@ public class CypherToLinqTranslator() : ICypherToLinqTranslator
     private static string ExtractUserIdentifier(string cypher)
     {
         string[] parts = cypher.Split(':');
-        return !parts.IsNullOrEmpty() ? parts[0] : throw new ArgumentException("User Identifier is Empty");
+        return parts.Length > 0 ? parts[0] : throw new ArgumentException("User Identifier is Empty");
     }
 
     /// <summary>

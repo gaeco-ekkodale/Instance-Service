@@ -32,7 +32,7 @@ export const InstanceNameInputField = ({label, value, isReadonly, onChange}: Nam
             }
             value={value || ''}
             onChange={(e) => onChange(e.target.value)}
-            InputLabelProps={{ shrink: isReadonly ? true : undefined }}
+            slotProps={{ inputLabel: { shrink: isReadonly ? true : undefined } }}
             fullWidth
         />
     )

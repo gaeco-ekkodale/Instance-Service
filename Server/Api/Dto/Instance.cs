@@ -8,9 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using InstanceService.Models.Enum;
+using Gaeco.Instance.Domain.Models.Enums;
 
-namespace InstanceService.Api.Dto;
+namespace Gaeco.Instance.Api.Dto;
 
 /// <summary>
 /// The node of a graph.
@@ -41,6 +41,16 @@ public class Instance
     /// The name of the guideline that defines the classification.
     /// </summary>
     public string GuidelineName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The version of the node.
+    /// </summary>
+    public long Version { get; set; }
+
+    /// <summary>
+    /// <c>active</c> or <c>archived</c>.
+    /// </summary>
+    public string Status { get; set; } = "active";
 
     /// <summary>
     /// Indicates the accessibility of the node.

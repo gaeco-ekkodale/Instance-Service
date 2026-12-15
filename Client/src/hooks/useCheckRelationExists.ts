@@ -9,7 +9,7 @@
 // under that license.
 
 import { useCallback } from 'react';
-import { enqueueSnackbar, VariantType } from 'notistack';
+import { notify, type NoticeSeverity } from '../features/progress/progressBoard';
 import { InstanceService_Api_Dto_InstanceRelation as InstanceRelation } from '../services/instance';
 
 interface UseCheckRelationExistsParams {
@@ -18,7 +18,7 @@ interface UseCheckRelationExistsParams {
 
 /**
  * Hook to check if a relation already exists between two nodes.
- * Shows a snackbar notification if the relation exists.
+ * Shows a notice if the relation exists.
  */
 export const useCheckRelationExists = ({ relations }: UseCheckRelationExistsParams) => {
 	const checkRelationExists = useCallback(
@@ -26,7 +26,7 @@ export const useCheckRelationExists = ({ relations }: UseCheckRelationExistsPara
 			subjectId: string | null | undefined,
 			objectId: string | null | undefined,
 			predicateUri: string | null | undefined,
-			variant?: VariantType
+			severity?: NoticeSeverity
 		): boolean => {
 			if (!subjectId || !predicateUri || !objectId) return false;
 
@@ -38,7 +38,7 @@ export const useCheckRelationExists = ({ relations }: UseCheckRelationExistsPara
 			);
 
 			if (relationExists) {
-				if(variant) enqueueSnackbar('Relation exists', { variant });
+				if (severity) notify({ severity, title: 'Relation exists' });
 				return true;
 			}
 

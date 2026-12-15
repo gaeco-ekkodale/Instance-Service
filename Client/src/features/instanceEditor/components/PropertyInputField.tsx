@@ -15,11 +15,14 @@ import {
   Guideline_Model_Enums_StorageType,
 } from '../../../services/instance';
 import LockOutlineIcon from '@mui/icons-material/LockOutlined';
+import { formatDate, formatTime, toIsoDate } from '../../../utils/dateValue';
 
 interface PropertyInputFieldProps {
   property: InstanceService_Api_Dto_MetadataProperty;
-  value: any;
-  onChange: (propertyName: string, value: any) => void;
+  value: unknown;
+  onChange: (propertyName: string, value: unknown) => void;
+  /** The instances edited together hold different values; shown until one is chosen for all. */
+  mixed?: boolean;
 }
 
 const textPlaceholder: Partial<Record<Guideline_Model_Enums_StorageType, string>> = {
@@ -29,7 +32,7 @@ const textPlaceholder: Partial<Record<Guideline_Model_Enums_StorageType, string>
   [Guideline_Model_Enums_StorageType.Real]: '0.00',
 };
 
-export const PropertyInputField = ({ property, value, onChange }: PropertyInputFieldProps) => {
+export const PropertyInputField = ({ property, value, onChange, mixed = false }: PropertyInputFieldProps) => {
   const { name, storageType, isReadOnly, propertyType, enumValues, min, max } = property;
 
   // Used to switch date/time inputs between 'text' (shows placeholder) and native type (shows picker).
@@ -38,6 +41,10 @@ export const PropertyInputField = ({ property, value, onChange }: PropertyInputF
   if (!name || !storageType) return null;
 
   if (isReadOnly) {
+    const shownValue =
+      storageType === Guideline_Model_Enums_StorageType.Date ? formatDate(value)
+      : storageType === Guideline_Model_Enums_StorageType.Time ? formatTime(value)
+      : value;
     return (
       <TextField
         size="small"
@@ -49,16 +56,16 @@ export const PropertyInputField = ({ property, value, onChange }: PropertyInputF
             {name}
           </span>
         }
-        value={value ?? ''}
-        InputProps={{ readOnly: true }}
-        InputLabelProps={{ shrink: true }}
+        value={shownValue ?? ''}
+        placeholder={mixed ? 'Mixed' : undefined}
+        slotProps={{ input: { readOnly: true }, inputLabel: { shrink: true } }}
         fullWidth
       />
     );
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let newValue: any;
+    let newValue: string | number;
     switch (storageType) {
       case Guideline_Model_Enums_StorageType.Boolean:
         // Store as string so "false" is never dropped by falsy checks in the data pipeline.
@@ -90,7 +97,7 @@ export const PropertyInputField = ({ property, value, onChange }: PropertyInputF
           value={value ?? ''}
           onChange={(e) => onChange(name, e.target.value)}
           renderValue={(v) =>
-            v ? <span>{v as string}</span> : <span style={{ color: '#9e9e9e' }}>Select option…</span>
+            v ? <span>{v as string}</span> : <span style={{ color: '#9e9e9e' }}>{mixed ? 'Mixed' : 'Select option…'}</span>
           }
         >
           <MenuItem value=""><em>—</em></MenuItem>
@@ -105,12 +112,15 @@ export const PropertyInputField = ({ property, value, onChange }: PropertyInputF
   switch (storageType) {
     case Guideline_Model_Enums_StorageType.Boolean:
       return (
+        // Half a row wide: a long name is cut, and shown in full on hover.
         <FormControlLabel
-          sx={{ my: 0.5 }}
+          title={name}
+          sx={{ mt: 1, mb: 0.5, mr: 0, minWidth: 0, maxWidth: '100%', '& .MuiFormControlLabel-label': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }}
           control={
             <Checkbox
               size="small"
               checked={value === true || value === 'true'}
+              indeterminate={mixed}
               onChange={handleChange}
               color="primary"
             />
@@ -126,13 +136,15 @@ export const PropertyInputField = ({ property, value, onChange }: PropertyInputF
           margin="dense"
           label={name}
           type="number"
-          placeholder={textPlaceholder[storageType]}
-          inputProps={{
-            step: storageType === Guideline_Model_Enums_StorageType.Real ? 'any' : 1,
-            ...(min != null && { min }),
-            ...(max != null && { max }),
+          placeholder={mixed ? 'Mixed' : textPlaceholder[storageType]}
+          slotProps={{
+            htmlInput: {
+              step: storageType === Guideline_Model_Enums_StorageType.Real ? 'any' : 1,
+              ...(min != null && { min }),
+              ...(max != null && { max }),
+            },
+            inputLabel: { shrink: true },
           }}
-          InputLabelProps={{ shrink: true }}
           value={value ?? ''}
           onChange={handleChange}
           fullWidth
@@ -145,9 +157,11 @@ export const PropertyInputField = ({ property, value, onChange }: PropertyInputF
           size="small"
           margin="dense"
           label={name}
-          placeholder={textPlaceholder[storageType]}
-          inputProps={{ maxLength: storageType === Guideline_Model_Enums_StorageType.Character ? 1 : undefined }}
-          InputLabelProps={{ shrink: true }}
+          placeholder={mixed ? 'Mixed' : textPlaceholder[storageType]}
+          slotProps={{
+            htmlInput: { maxLength: storageType === Guideline_Model_Enums_StorageType.Character ? 1 : undefined },
+            inputLabel: { shrink: true },
+          }}
           value={value ?? ''}
           onChange={handleChange}
           fullWidth
@@ -165,9 +179,9 @@ export const PropertyInputField = ({ property, value, onChange }: PropertyInputF
           margin="dense"
           label={name}
           type={resolvedType}
-          placeholder={resolvedType === 'text' ? (isDate ? 'DD.MM.YYYY' : 'HH:MM') : undefined}
-          InputLabelProps={{ shrink: true }}
-          value={value ?? ''}
+          placeholder={resolvedType === 'text' ? (mixed ? 'Mixed' : isDate ? 'DD.MM.YYYY' : 'HH:MM') : undefined}
+          slotProps={{ inputLabel: { shrink: true } }}
+          value={isDate ? toIsoDate(value) : value ?? ''}
           onChange={handleChange}
           onFocus={() => setDateFocused(true)}
           onBlur={() => setDateFocused(false)}

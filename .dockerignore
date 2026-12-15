@@ -23,3 +23,12 @@
 **/values.dev.yaml
 LICENSE
 README.md
+
+# Server image is built from the repository root; only global.json, Directory.Packages.props and Server/ are needed.
+Client
+docs
+_docker
+_pipeline
+build
+.nuke
+**/TestResults

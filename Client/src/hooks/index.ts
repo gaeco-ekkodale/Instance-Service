@@ -16,9 +16,11 @@ export { useGetClassification } from './useGetClassification';
 export { useGetClassifications } from './useGetClassifications';
 export { useGetInstance } from './useGetInstance';
 export { useGetInstances } from './useGetInstances';
+export { useGetNeighbourhood } from './useGetNeighbourhood';
 export { useConnectableClassIds } from './useConnectableClassIds';
 
 // Other hooks
 export { useFormattedTimestamp } from './useFormattedTimestamp';
 export { useGraphSearchParams } from './useGraphSearchParams';
 export { useCheckRelationExists } from './useCheckRelationExists';
+export { useLatestRef } from './useLatestRef';

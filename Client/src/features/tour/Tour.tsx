@@ -21,12 +21,13 @@ import {
 	Typography,
 	createTheme,
 } from '@mui/material'
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline'
+import HelpOutlineIcon from '@mui/icons-material/HelpOutlined'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 
 import { useTourState } from './useTourState'
+import { setTourOpen } from './tourOpen'
 
 export type TourPanel = {
 	title: string
@@ -80,10 +81,18 @@ const Tour = ({ tourKey, moduleName, panels }: TourProps) => {
 	const [open, setOpen] = useState(false)
 	const [index, setIndex] = useState(0)
 
-	// Opens itself on the very first visit; afterwards only via the "?" button.
-	useEffect(() => {
+	// Opens itself on the very first visit; afterwards only via the "?" button. Adjusted
+	// while rendering whenever the status changes, so the closed panel never shows first.
+	const [prevStatus, setPrevStatus] = useState<typeof status | null>(null)
+	if (status !== prevStatus) {
+		setPrevStatus(status)
 		if (status === 'unseen') setOpen(true)
-	}, [status])
+	}
+
+	useEffect(() => {
+		setTourOpen(open)
+		return () => setTourOpen(false)
+	}, [open])
 
 	const isFirst = index === 0
 	const isLast = index === panels.length - 1

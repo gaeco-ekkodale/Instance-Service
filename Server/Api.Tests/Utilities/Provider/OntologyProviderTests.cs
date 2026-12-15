@@ -8,124 +8,223 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using FluentAssertions;
-using InstanceService.Api.Utilities.Provider;
-using InstanceService.Data;
-using InstanceService.Models.Ontology;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using NSubstitute;
+using Gaeco.Ontology.Contracts;
+using Gaeco.Instance.Api.Tests.TestData;
+using Gaeco.Instance.Api.Utilities.Provider;
+using Shouldly;
 using Xunit;
 
-namespace InstanceService.Api.Tests.Utilities.Provider;
+namespace Gaeco.Instance.Api.Tests.Utilities.Provider;
 
 /// <summary>
-/// The provider must see every stored ontology, not just the most recently loaded one. Uploading a
-/// second ontology used to hide the first: graph relation labels stopped resolving, and a hierarchy
-/// uploaded as its own file never applied to the relations of another.
+/// Runs ontology events through the real projection and checks the relation suggestions and labels
+/// the provider derives from it.
 /// </summary>
-public class OntologyProviderTests
+public sealed class OntologyProviderTests : IAsyncLifetime
 {
-    private static readonly Guid RelationsVersion = Guid.Parse("a7b603f6-1355-4f84-b73b-a5296e454736");
-    private static readonly Guid HierarchyVersion = Guid.Parse("9d66f892-f433-47e8-b2c3-8e71782655b4");
-    private static readonly Guid NewestVersion = Guid.Parse("e711eca0-02c7-4cd5-aaca-13f1de93b6a5");
+    private const string Ont = "https://example.org/ont#";
+    private const string Thing = Ont + "Thing";
+    private const string Building = Ont + "Building";
+    private const string Office = Ont + "Office";
+    private const string Address = Ont + "Address";
+    private const string Street = Ont + "Street";
+    private const string Site = Ont + "Site";
+    private const string Room = Ont + "Room";
+    private const string Floor = Ont + "Floor";
+    private const string HasAddress = Ont + "hasAddress";
+    private const string Contains = Ont + "contains";
 
-    private static OntologyDbProvider CreateProvider(string databaseName, out InstanceServiceDbContext db)
+    // Ordinal order decides which ontology's label wins.
+    private static readonly Guid HierarchyOntology = Guid.Parse("1a1e0000-0000-0000-0000-000000000001");
+    private static readonly Guid RelationOntology = Guid.Parse("2b2e0000-0000-0000-0000-000000000002");
+
+    private OntologyProjectionDatabase _database = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync() => _database = await OntologyProjectionDatabase.CreateAsync();
+
+    public ValueTask DisposeAsync() => _database.DisposeAsync();
+
+    /// <summary>The hierarchy in one ontology, the relations using it in another.</summary>
+    private static OntologyUpserted Hierarchy(string? hasAddressLabel = null) => new()
     {
-        var services = new ServiceCollection();
-        services.AddDbContext<InstanceServiceDbContext>(o => o.UseInMemoryDatabase(databaseName));
-        var provider = services.BuildServiceProvider();
+        OntologyId = HierarchyOntology,
+        Name = "Hierarchy",
+        Classes =
+        [
+            new OntologyClassContent { Uri = Building, SubClassOf = [Thing] },
+            new OntologyClassContent { Uri = Office, SubClassOf = [Building] },
+            new OntologyClassContent { Uri = Street, SubClassOf = [Address] }
+        ],
+        Predicates = [new OntologyPredicateContent { Uri = HasAddress, Label = hasAddressLabel }]
+    };
 
-        db = provider.CreateScope().ServiceProvider.GetRequiredService<InstanceServiceDbContext>();
-        return new OntologyDbProvider(provider, Substitute.For<ILogger<OntologyDbProvider>>());
+    private static OntologyUpserted Relations(params OntologyRelationContent[] relations) => new()
+    {
+        OntologyId = RelationOntology,
+        Name = "Relations",
+        Predicates =
+        [
+            new OntologyPredicateContent { Uri = HasAddress, Label = "has address" },
+            new OntologyPredicateContent { Uri = Contains }
+        ],
+        Relations = relations
+    };
+
+    private static readonly OntologyRelationContent ThingHasAddress =
+        new() { Subjects = [Thing], PredicateUri = HasAddress, Objects = [Address] };
+
+    private static (string, string, string, string)[] Sorted(IEnumerable<OntologyTriple> triples) =>
+        triples.Select(t => (t.DomainUri, t.PropertyUri, t.RangeUri, t.Label)).Order().ToArray();
+
+    [Fact]
+    public async Task A_class_gets_the_relations_of_its_superclasses_as_subject_with_the_object_expanded_to_subclasses()
+    {
+        await _database.ApplyAsync(Hierarchy(), Relations(ThingHasAddress));
+
+        var triples = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Building, Ct));
+
+        Sorted(triples).ShouldBe(
+        [
+            (Building, HasAddress, Address, "has address"),
+            (Building, HasAddress, Street, "has address")
+        ]);
     }
 
-    /// <summary>Three ontologies loaded at different times, the newest one being the smallest.</summary>
-    private static void SeedThreeOntologies(InstanceServiceDbContext db)
+    [Fact]
+    public async Task A_class_gets_the_relations_of_its_superclasses_as_object_with_the_subject_expanded_to_subclasses()
     {
-        db.OntologyVersions.AddRange(
-            new OntologyVersion { Id = RelationsVersion, Etag = "big", LoadedAt = DateTimeOffset.UtcNow.AddMinutes(-4) },
-            new OntologyVersion { Id = HierarchyVersion, Etag = "hierarchy", LoadedAt = DateTimeOffset.UtcNow.AddMinutes(-2) },
-            new OntologyVersion { Id = NewestVersion, Etag = "newest", LoadedAt = DateTimeOffset.UtcNow });
+        await _database.ApplyAsync(Hierarchy(), Relations(ThingHasAddress));
 
-        db.OntologyRelations.AddRange(
-            new OntologyRelation
-            {
-                OntologyVersionId = RelationsVersion,
-                PropertyUri = "https://gaeco.ekkodale.com/ontology/aggregates",
-                Label = "aggregates",
-                DomainUri = "ifc:IfcBuilding",
-                RangeUri = "ifc:IfcSpace"
-            },
-            new OntologyRelation
-            {
-                OntologyVersionId = NewestVersion,
-                PropertyUri = "http://gaeco.example.org/links#BuildingHasIfcBuilding",
-                Label = "building has ifc building",
-                DomainUri = "ex:Building",
-                RangeUri = "ex:IfcBuilding"
-            });
+        var triples = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Street, Ct));
 
-        // The class hierarchy arrived as its own upload, i.e. under a different version than the relations.
-        db.OntologyClassHierarchies.Add(new OntologyClassHierarchy
+        Sorted(triples).ShouldBe(
+        [
+            (Building, HasAddress, Street, "has address"),
+            (Office, HasAddress, Street, "has address"),
+            (Thing, HasAddress, Street, "has address")
+        ]);
+    }
+
+    [Fact]
+    public async Task A_superclass_on_both_ends_returns_only_relations_with_the_class_itself_on_one_end()
+    {
+        // Thing contains Thing: every class is a Thing, yet Office gets only its own relations,
+        // not every pair of subclasses.
+        await _database.ApplyAsync(Hierarchy(), Relations(
+            new OntologyRelationContent { Subjects = [Thing], PredicateUri = Contains, Objects = [Thing] }));
+
+        var triples = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Office, Ct));
+
+        Sorted(triples).ShouldBe(
+        [
+            (Building, Contains, Office, "contains"),
+            (Office, Contains, Building, "contains"),
+            (Office, Contains, Office, "contains"),
+            (Office, Contains, Thing, "contains"),
+            (Thing, Contains, Office, "contains")
+        ]);
+    }
+
+    [Fact]
+    public async Task Only_the_pairs_of_a_relation_with_the_class_on_one_end_are_returned()
+    {
+        await _database.ApplyAsync(Hierarchy(), Relations(
+            new OntologyRelationContent { Subjects = [Building, Site], PredicateUri = Contains, Objects = [Floor, Room] }));
+
+        var triples = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Room, Ct));
+
+        Sorted(triples).ShouldBe(
+        [
+            (Building, Contains, Room, "contains"),
+            (Office, Contains, Room, "contains"),
+            (Site, Contains, Room, "contains")
+        ]);
+    }
+
+    [Fact]
+    public async Task The_same_relation_in_two_ontologies_is_returned_once()
+    {
+        await _database.ApplyAsync(
+            Hierarchy() with { Relations = [ThingHasAddress] },
+            Relations(ThingHasAddress));
+
+        var triples = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Thing, Ct));
+
+        triples.Count.ShouldBe(2);
+        triples.Select(t => t.Label).Distinct().ShouldBe(["has address"]);
+    }
+
+    [Fact]
+    public async Task A_class_without_relations_gets_none()
+    {
+        await _database.ApplyAsync(Hierarchy(), Relations(ThingHasAddress));
+
+        var triples = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Ont + "Unknown", Ct));
+
+        triples.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Labels_take_the_first_label_in_ontology_order_and_fall_back_to_the_local_name()
+    {
+        await _database.ApplyAsync(Hierarchy(hasAddressLabel: "address of"), Relations(
+            ThingHasAddress,
+            new OntologyRelationContent { Subjects = [Building], PredicateUri = Contains, Objects = [Room] },
+            new OntologyRelationContent { Subjects = [Building], PredicateUri = Ont + "undeclared", Objects = [Site] }));
+
+        var labels = await _database.ReadAsync(p => p.GetRelationLabelsAsync(Ct));
+        var triples = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Building, Ct));
+
+        labels.ShouldBe(new Dictionary<string, string> { [HasAddress] = "address of", [Contains] = "contains" }, ignoreOrder: true);
+        triples.Single(t => t.DomainUri == Building && t.RangeUri == Site).Label.ShouldBe("undeclared");
+    }
+
+    [Fact]
+    public async Task A_label_of_null_is_skipped_for_the_next_ontology()
+    {
+        await _database.ApplyAsync(Hierarchy(hasAddressLabel: null), Relations(ThingHasAddress));
+
+        var labels = await _database.ReadAsync(p => p.GetRelationLabelsAsync(Ct));
+
+        labels[HasAddress].ShouldBe("has address");
+    }
+
+    [Fact]
+    public async Task The_cache_is_kept_while_the_projection_is_unchanged_and_reloaded_when_it_changes()
+    {
+        await _database.ApplyAsync(Hierarchy(), Relations(ThingHasAddress));
+        var first = await _database.ReadAsync(p => p.GetRelationLabelsAsync(Ct));
+        var unchanged = await _database.ReadAsync(p => p.GetRelationLabelsAsync(Ct));
+
+        await _database.ApplyAsync(Hierarchy(hasAddressLabel: "address of"));
+        var relabelled = await _database.ReadAsync(p => p.GetRelationLabelsAsync(Ct));
+
+        await _database.ApplyAsync(new OntologyDeleted { OntologyId = RelationOntology });
+        var afterDelete = await _database.ReadAsync(p => p.GetRelationLabelsAsync(Ct));
+        var triplesAfterDelete = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Building, Ct));
+
+        unchanged.ShouldBeSameAs(first);
+        first[HasAddress].ShouldBe("has address");
+        relabelled[HasAddress].ShouldBe("address of");
+        afterDelete.Keys.ShouldBe([HasAddress]);
+        triplesAfterDelete.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_changed_hierarchy_reaches_the_relations()
+    {
+        await _database.ApplyAsync(Hierarchy(), Relations(ThingHasAddress));
+        var before = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Room, Ct));
+
+        await _database.ApplyAsync(Hierarchy() with
         {
-            OntologyVersionId = HierarchyVersion,
-            ChildUri = "ifc:IfcSpaceBERTH",
-            ParentUri = "ifc:IfcSpace"
+            Classes = [.. Hierarchy().Classes!, new OntologyClassContent { Uri = Room, SubClassOf = [Building] }]
         });
+        var after = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Room, Ct));
 
-        db.SaveChanges();
-    }
-
-    [Fact]
-    public async Task GetRelationLabelsAsync_ReturnsLabelsFromEveryStoredOntology()
-    {
-        var sut = CreateProvider(nameof(GetRelationLabelsAsync_ReturnsLabelsFromEveryStoredOntology), out var db);
-        SeedThreeOntologies(db);
-
-        var labels = await sut.GetRelationLabelsAsync();
-
-        labels.Should().HaveCount(2);
-        labels["https://gaeco.ekkodale.com/ontology/aggregates"].Should().Be("aggregates");
-        labels["http://gaeco.example.org/links#BuildingHasIfcBuilding"].Should().Be("building has ifc building");
-    }
-
-    [Fact]
-    public async Task GetAllRelationsAsync_IncludesRelationsOfOlderOntologies()
-    {
-        var sut = CreateProvider(nameof(GetAllRelationsAsync_IncludesRelationsOfOlderOntologies), out var db);
-        SeedThreeOntologies(db);
-
-        var relations = (await sut.GetAllRelationsAsync()).ToList();
-
-        relations.Should().Contain(r => r.PropertyUri == "https://gaeco.ekkodale.com/ontology/aggregates");
-        relations.Should().Contain(r => r.PropertyUri == "http://gaeco.example.org/links#BuildingHasIfcBuilding");
-    }
-
-    [Fact]
-    public async Task GetAllRelationsAsync_AppliesHierarchyUploadedAsSeparateOntology()
-    {
-        var sut = CreateProvider(nameof(GetAllRelationsAsync_AppliesHierarchyUploadedAsSeparateOntology), out var db);
-        SeedThreeOntologies(db);
-
-        var relations = (await sut.GetAllRelationsAsync()).ToList();
-
-        // IfcSpaceBERTH is a subclass of IfcSpace, so the aggregates relation must expand onto it
-        // even though the hierarchy edge belongs to a different ontology version than the relation.
-        relations.Should().Contain(r =>
-            r.PropertyUri == "https://gaeco.ekkodale.com/ontology/aggregates"
-            && r.DomainUri == "ifc:IfcBuilding"
-            && r.RangeUri == "ifc:IfcSpaceBERTH");
-    }
-
-    [Fact]
-    public async Task GetRelationLabelsAsync_WithoutAnyOntology_ReturnsEmpty()
-    {
-        var sut = CreateProvider(nameof(GetRelationLabelsAsync_WithoutAnyOntology_ReturnsEmpty), out _);
-
-        var labels = await sut.GetRelationLabelsAsync();
-
-        labels.Should().BeEmpty();
+        before.ShouldBeEmpty();
+        after.Where(t => t.DomainUri == Room).Select(t => t.RangeUri).Order().ShouldBe([Address, Street]);
     }
 }

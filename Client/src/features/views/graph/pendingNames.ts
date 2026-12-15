@@ -14,7 +14,7 @@ import { INSTANCE_NAME_FIELD, type InstanceEdits } from '../../instances/useInst
 /**
  * Puts the buffered names into a copy of the graph, so the canvas shows the same values as
  * the table. As long as no name is buffered - the case while any other field is edited -
- * the graph keeps its identity and with it the vis-network data effect at rest.
+ * the graph keeps its identity and the viewer is not fed again.
  */
 export const applyPendingNames = (graph: Graph | undefined, edits: InstanceEdits): Graph | undefined => {
 	const pendingNames = new Map(

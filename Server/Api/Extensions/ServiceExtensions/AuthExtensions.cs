@@ -9,11 +9,14 @@
 // under that license.
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using InstanceService.Data.Options;
+using Gaeco.Instance.Api.Authorization;
+using Gaeco.Instance.Infrastructure.Options;
 
 
-namespace InstanceService.Api.Extensions.ServiceExtensions
+namespace Gaeco.Instance.Api.Extensions.ServiceExtensions
 {
     /// <summary>
     /// Provides extension methods for IServiceCollection with topic: Authentication and Authorization
@@ -21,36 +24,49 @@ namespace InstanceService.Api.Extensions.ServiceExtensions
     public static class AuthExtensions
     {
         /// <summary>
-        /// Add authentication with keycloak to the service collection.
+        /// Bearer tokens of the realm for this service: issuer, signature, lifetime, and the service's client
+        /// (<see cref="KeycloakOptions.Audience"/>) in <c>aud</c>. Configured from the registered
+        /// <see cref="KeycloakOptions"/>.
         /// </summary>
         /// <param name="services">The service collection to which the services are added.</param>
-        /// <param name="keycloakSettings">The keycloak settings to use for the authentication.</param>
-        public static IServiceCollection AddKeycloakAuthentication(this IServiceCollection services, KeycloakOptions keycloakSettings)
+        public static IServiceCollection AddKeycloakAuthentication(this IServiceCollection services)
         {
-            services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                    .AddJwtBearer(cfg =>
+            services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+            services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+                .Configure<IOptions<KeycloakOptions>>((jwt, keycloak) =>
+                {
+                    jwt.RequireHttpsMetadata = false;
+                    jwt.IncludeErrorDetails = true;
+                    jwt.Authority = keycloak.Value.RealmUrl;
+                    jwt.TokenValidationParameters = new TokenValidationParameters
                     {
-                        cfg.RequireHttpsMetadata = false;
-                        cfg.IncludeErrorDetails = true;
-                        cfg.Authority = keycloakSettings.RealmUrl;
-                        cfg.TokenValidationParameters = new TokenValidationParameters()
-                        {
-                            ValidateAudience = false,
-                            ValidateIssuerSigningKey = true,
-                            ValidateIssuer = true,
-                            ValidIssuer = keycloakSettings.RealmUrl,
-                            ValidateLifetime = true,
-                        };
-                    });
+                        ValidateAudience = true,
+                        ValidAudience = keycloak.Value.Audience,
+                        ValidateIssuerSigningKey = true,
+                        ValidateIssuer = true,
+                        ValidIssuer = keycloak.Value.RealmUrl,
+                        ValidateLifetime = true,
+                    };
+                });
 
             return services;
         }
 
-        public static IServiceCollection AddKeycloakAuthentication(this IServiceCollection services, Action<KeycloakOptions> configureOptions)
+        /// <summary>
+        /// Adds the policy <see cref="AdminPolicy.Name"/> of the admin endpoints: an authenticated
+        /// caller whose access token carries <see cref="KeycloakOptions.AdminRole"/> among the roles of
+        /// <see cref="KeycloakOptions.ClientId"/>.
+        /// </summary>
+        /// <param name="services">The service collection to which the services are added.</param>
+        public static IServiceCollection AddAdminAuthorization(this IServiceCollection services)
         {
-            var keycloakOptions = new KeycloakOptions();
-            configureOptions(keycloakOptions);
-            return services.AddKeycloakAuthentication(keycloakOptions);
+            services.AddSingleton<IAuthorizationHandler, AdminAuthorizationHandler>();
+            services.AddAuthorizationBuilder()
+                .AddPolicy(AdminPolicy.Name, policy => policy
+                    .RequireAuthenticatedUser()
+                    .AddRequirements(new AdminRequirement()));
+
+            return services;
         }
     }
 }

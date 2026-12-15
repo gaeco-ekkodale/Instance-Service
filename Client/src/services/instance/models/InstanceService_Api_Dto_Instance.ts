@@ -12,7 +12,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
-import type { InstanceService_Models_Enum_Accessibility } from './InstanceService_Models_Enum_Accessibility';
+import type { InstanceService_Domain_Models_Enums_Accessibility } from './InstanceService_Domain_Models_Enums_Accessibility';
 /**
  * The node of a graph.
  */
@@ -37,6 +37,14 @@ export type InstanceService_Api_Dto_Instance = {
      * The name of the guideline that defines the classification.
      */
     guidelineName?: string | null;
-    accessibility?: InstanceService_Models_Enum_Accessibility;
+    /**
+     * The version of the node.
+     */
+    version?: number;
+    /**
+     * active or archived.
+     */
+    status?: string | null;
+    accessibility?: InstanceService_Domain_Models_Enums_Accessibility;
 };
 

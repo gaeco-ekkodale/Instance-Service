@@ -8,13 +8,22 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using InstanceService.Api.Utilities.Interfaces;
+using Gaeco.Instance.Api.Hubs;
+using Gaeco.Instance.Api.Utilities.Interfaces;
 using System.Threading.Channels;
 
-namespace InstanceService.Api.Utilities;
+namespace Gaeco.Instance.Api.Utilities;
 
 /// <summary>
-/// Unbounded in-memory queue of use case IDs whose clients are waiting to be notified.
+/// A change queued for the clients of a use case.
+/// </summary>
+/// <param name="UseCaseId">The use case.</param>
+/// <param name="Nodes">The nodes it touched, or <c>null</c> when they are not known.</param>
+/// <param name="CausedBy">The event IDs or batch IDs that caused it, if known.</param>
+public sealed record GraphChange(Guid UseCaseId, GraphChanges? Nodes, IReadOnlyCollection<string>? CausedBy = null);
+
+/// <summary>
+/// Unbounded in-memory queue of the changes whose clients are waiting to be notified.
 /// Registered as a singleton, drained by <see cref="Services.GraphChangeBroadcastWorker"/>.
 /// </summary>
 /// <remarks>
@@ -23,7 +32,7 @@ namespace InstanceService.Api.Utilities;
 /// </remarks>
 public class GraphChangeNotifier : IGraphChangeNotifier
 {
-    private readonly Channel<string> _queue = Channel.CreateUnbounded<string>(
+    private readonly Channel<GraphChange> _queue = Channel.CreateUnbounded<GraphChange>(
         new UnboundedChannelOptions
         {
             SingleReader = true,
@@ -33,14 +42,30 @@ public class GraphChangeNotifier : IGraphChangeNotifier
     /// <summary>
     /// The reader side of the queue, consumed by the background worker.
     /// </summary>
-    public ChannelReader<string> Reader => _queue.Reader;
+    public ChannelReader<GraphChange> Reader => _queue.Reader;
 
     /// <inheritdoc />
-    public void NotifyChanged(string? useCaseId)
+    public void NotifyChanged(Guid useCaseId)
     {
-        if (string.IsNullOrEmpty(useCaseId))
+        if (useCaseId == Guid.Empty)
             return;
 
-        _queue.Writer.TryWrite(useCaseId);
+        _queue.Writer.TryWrite(new GraphChange(useCaseId, null));
+    }
+
+    /// <inheritdoc />
+    public void NotifyChanged(Guid useCaseId, IReadOnlyCollection<string> upserted, IReadOnlyCollection<string> deleted, string? causedBy = null) =>
+        NotifyChanged(useCaseId, upserted, deleted, string.IsNullOrEmpty(causedBy) ? Array.Empty<string>() : new[] { causedBy });
+
+    /// <inheritdoc />
+    public void NotifyChanged(Guid useCaseId, IReadOnlyCollection<string> upserted, IReadOnlyCollection<string> deleted, IReadOnlyCollection<string> causedBy)
+    {
+        if (useCaseId == Guid.Empty)
+            return;
+
+        // A change too large to be announced by ID is not queued by ID either.
+        _queue.Writer.TryWrite(upserted.Count + deleted.Count > GraphHub.MaxAnnouncedIds
+            ? new GraphChange(useCaseId, null, causedBy)
+            : new GraphChange(useCaseId, new GraphChanges([.. upserted], [.. deleted]), causedBy));
     }
 }

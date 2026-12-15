@@ -10,10 +10,10 @@
 
 import { Select, MenuItem, FormControl, InputLabel } from '@mui/material';
 import {
-	InstanceService_Models_Enum_Direction as Direction,
+	InstanceService_Domain_Models_Enums_Direction as Direction,
 	type InstanceService_Api_Dto_Ontology_RelationDTO as RelationDTO,
 } from '../../../services/instance';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useGetRelations } from '../../../hooks';
 
 interface CreateWithRelationshipProps {
@@ -28,49 +28,45 @@ interface RelationValue {
 }
 
 export const CreateWithRelationship = ({ sourceNodeClassificationId, selectedClassificationId, setRelation }: CreateWithRelationshipProps) => {
-	const [lrRelations, setLrRelations] = useState<RelationDTO[]>([]);
-	const [rlRelations, setRlRelations] = useState<RelationDTO[]>([]);
-	const [decodedClassificationId, setDecodedClassificationId] = useState<string>('');
 	const [value, setValue] = useState<string>('');
 
 	const { data: possibleRelations } = useGetRelations(selectedClassificationId);
 
-	useEffect(() => {
-		setDecodedClassificationId(decodeURIComponent(selectedClassificationId));
-	}, [selectedClassificationId]);
+	const decodedClassificationId = decodeURIComponent(selectedClassificationId);
 
-	useEffect(() => {
-		const lrDirection = possibleRelations?.filter(relation =>
-			relation.subjectId === sourceNodeClassificationId &&
-			relation.objectId === decodedClassificationId
-		);
-		const rlDirection = possibleRelations?.filter(relation =>
-			relation.subjectId === decodedClassificationId &&
-			relation.objectId === sourceNodeClassificationId
-		);
+	const lrRelations = useMemo(() => possibleRelations?.filter(relation =>
+		relation.subjectId === sourceNodeClassificationId &&
+		relation.objectId === decodedClassificationId
+	) ?? [], [possibleRelations, sourceNodeClassificationId, decodedClassificationId]);
 
-		setLrRelations(lrDirection ?? []);
-		setRlRelations(rlDirection ?? []);
-	}, [possibleRelations, sourceNodeClassificationId, decodedClassificationId]);
+	const rlRelations = useMemo(() => possibleRelations?.filter(relation =>
+		relation.subjectId === decodedClassificationId &&
+		relation.objectId === sourceNodeClassificationId
+	) ?? [], [possibleRelations, sourceNodeClassificationId, decodedClassificationId]);
 
-	// Auto-select when there is exactly one possible relation
-	useEffect(() => {
-		const total = lrRelations.length + rlRelations.length;
-		if (total !== 1) return;
-
-		if (lrRelations.length === 1) {
-			const rel = lrRelations[0];
-			const v: RelationValue = { direction: Direction.From, predicateId: rel.predicateId ?? '' };
-			setValue(JSON.stringify(v));
-			setRelation(rel, Direction.From);
-		} else {
-			const rel = rlRelations[0];
-			const v: RelationValue = { direction: Direction.To, predicateId: rel.predicateId ?? '' };
-			setValue(JSON.stringify(v));
-			setRelation(rel, Direction.To);
-		}
-	// eslint-disable-next-line react-hooks/exhaustive-deps
+	/** The only possible relation, which is then selected without asking. */
+	const onlyRelation = useMemo((): { relation: RelationDTO; direction: Direction } | null => {
+		if (lrRelations.length + rlRelations.length !== 1) return null;
+		return lrRelations.length === 1
+			? { relation: lrRelations[0], direction: Direction.From }
+			: { relation: rlRelations[0], direction: Direction.To };
 	}, [lrRelations, rlRelations]);
+
+	// Auto-select when there is exactly one possible relation. The shown value is adjusted
+	// while rendering; the parent learns about it from the effect below.
+	// Starts out unset, so a relation that is already known on the first render counts too.
+	const [prevOnlyRelation, setPrevOnlyRelation] = useState<typeof onlyRelation | undefined>(undefined);
+	if (onlyRelation !== prevOnlyRelation) {
+		setPrevOnlyRelation(onlyRelation);
+		if (onlyRelation) {
+			const v: RelationValue = { direction: onlyRelation.direction, predicateId: onlyRelation.relation.predicateId ?? '' };
+			setValue(JSON.stringify(v));
+		}
+	}
+
+	useEffect(() => {
+		if (onlyRelation) setRelation(onlyRelation.relation, onlyRelation.direction);
+	}, [onlyRelation, setRelation]);
 
 	const SplitRelationUrl = (relationUrl?: string | null) => {
 		return relationUrl?.split('/').pop() ?? '';
@@ -109,7 +105,7 @@ export const CreateWithRelationship = ({ sourceNodeClassificationId, selectedCla
 								);
 								if (selectedRelation) setRelation(selectedRelation, relationValue.direction);
 							}
-						} catch (error) {
+						} catch {
 							console.log("Parsing values of MenuItems failed");
 						}
 					}

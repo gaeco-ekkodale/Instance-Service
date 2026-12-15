@@ -8,31 +8,23 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { enqueueSnackbar } from 'notistack';
-import { InstancesService } from '../../../services/instance';
-import { Route } from '../../../routes/instancesRoute';
+import { useMutation } from '@tanstack/react-query';
+import { notify } from '../../progress/progressBoard';
+import { apiErrorMessage } from '../../../utils/apiErrorMessage';
+import { deleteInstanceTracked } from '../../graphWrites/trackedWrites';
 
 /**
- * Hook to delete an instance/node.
+ * Hook to delete an instance/node (NodeDeleted). The event router deletes it for good once no
+ * source knows it any more; while another source, e.g. an import, still delivers it, it stays and a
+ * hint says so (see deleteInstanceTracked). The instance leaves the views with the change notification.
  * @param nodeId - The node ID to delete
  * @param useCaseId - The use case ID
- * @returns Mutation for deleting an instance
+ * @returns Mutation
  */
-export const useDeleteInstance = (nodeId?: string | null, useCaseId?: string | null) => {
-	const queryClient = useQueryClient();
-	const { textQuery } = Route.useSearch();
-
-	return useMutation({
-		mutationFn: () => InstancesService.deleteInstance(useCaseId!, nodeId!),
-		onError: (error: any) => {
-			const message = error?.body?.detail ?? error?.message ?? 'Error deleting node';
-			enqueueSnackbar(message, { variant: 'error' });
-		},
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: ['nodesGraph', useCaseId] });
-			queryClient.invalidateQueries({ queryKey: ['filteredNodesGraph', useCaseId, textQuery] });
-			enqueueSnackbar('Node deleted successfully', { variant: 'success' });
+export const useDeleteInstance = (nodeId?: string | null, useCaseId?: string | null) =>
+	useMutation({
+		mutationFn: () => deleteInstanceTracked(useCaseId!, nodeId!),
+		onError: (error) => {
+			notify({ severity: 'error', title: apiErrorMessage(error, 'The instance could not be deleted') });
 		},
 	});
-};

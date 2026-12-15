@@ -9,10 +9,10 @@
 // under that license.
 
 using Bogus;
-using InstanceService.Models;
-using InstanceService.Models.Enum;
+using Gaeco.Instance.Domain.Models;
+using Gaeco.Instance.Domain.Models.Enums;
 
-namespace InstanceService.Api.Tests.Utilities.Faker
+namespace Gaeco.Instance.Api.Tests.Utilities.Faker
 {
     /// <summary>
     /// Faker for the <see cref="AccessRight"/> entity.
@@ -24,13 +24,11 @@ namespace InstanceService.Api.Tests.Utilities.Faker
         /// </summary>
         public AccessRightFaker()
         {
-            RuleFor(ar => ar.Id, f => f.Random.Guid().ToString());
-            RuleFor(ar => ar.Name, f => f.Lorem.Word());
-            RuleFor(ar => ar.GuidelineClassificationId, f => f.Internet.Url());
+            RuleFor(ar => ar.ClassificationIdentifier, f => f.Internet.Url());
             RuleFor(ar => ar.UserGroupId, f => Guid.NewGuid());
             RuleFor(ar => ar.UseCaseId, f => Guid.NewGuid());
-            RuleFor(ar => ar.GuidlineClassificationPropertyId, f => f.Internet.Url());
-            RuleFor(ar => ar.Right, f => f.PickRandom<PropertyRight>());
+            RuleFor(ar => ar.PropertyIdentifier, f => f.Internet.Url());
+            RuleFor(ar => ar.Right, f => f.PickRandom(PropertyRight.Read, PropertyRight.Write));
         }
 
         /// <summary>
@@ -49,9 +47,9 @@ namespace InstanceService.Api.Tests.Utilities.Faker
         /// </summary>
         /// <param name="useCaseId">The id of the use case for the entry to use.</param>
         /// <returns>The modified faker instance for chaining.</returns>
-        public AccessRightFaker WithUseCaseId(string useCaseId)
+        public AccessRightFaker WithUseCaseId(Guid useCaseId)
         {
-            RuleFor(x => x.UseCaseId, f => Guid.Parse(useCaseId));
+            RuleFor(x => x.UseCaseId, f => useCaseId);
             return this;
         }
 
@@ -62,7 +60,7 @@ namespace InstanceService.Api.Tests.Utilities.Faker
         /// <returns>The modified faker instance for chaining.</returns>
         public AccessRightFaker WithClassificationId(string classificationId)
         {
-            RuleFor(x => x.GuidelineClassificationId, f => classificationId);
+            RuleFor(x => x.ClassificationIdentifier, f => classificationId);
             return this;
         }
 
@@ -73,7 +71,7 @@ namespace InstanceService.Api.Tests.Utilities.Faker
         /// <returns>The modified faker instance for chaining.</returns>
         public AccessRightFaker WithPropertyId(string propertyId)
         {
-            RuleFor(x => x.GuidlineClassificationPropertyId, f => propertyId);
+            RuleFor(x => x.PropertyIdentifier, f => propertyId);
             return this;
         }
 

@@ -8,20 +8,23 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using InstanceService.Api.Hubs;
-using InstanceService.Api.Utilities;
+using Gaeco.Instance.Api.Hubs;
+using Gaeco.Instance.Api.Utilities;
 using Microsoft.AspNetCore.SignalR;
 
-namespace InstanceService.Api.Services;
+namespace Gaeco.Instance.Api.Services;
 
 /// <summary>
 /// Sends the queued graph change notifications, outside of the request and consume path.
 /// </summary>
 /// <remarks>
-/// Queued IDs are collected over a fixed window, so a use case is announced once per window
+/// Queued changes are collected over a fixed window, so a use case is announced once per window
 /// however many instances were written in it. This keeps a bulk import - which writes one
-/// instance per Kafka message - from making every connected client refetch the whole graph
-/// hundreds of times.
+/// instance per Kafka message - from making every connected client refetch hundreds of times.
+/// The announcement names the nodes changed in the window, the last change of each node winning,
+/// unless one change of the window did not name them or more than
+/// <see cref="GraphHub.MaxAnnouncedIds"/> changed. It also names the changes that caused them
+/// (<c>CausedBy</c>), up to <see cref="GraphHub.MaxAnnouncedIds"/>.
 /// </remarks>
 public class GraphChangeBroadcastWorker : BackgroundService
 {
@@ -70,10 +73,10 @@ public class GraphChangeBroadcastWorker : BackgroundService
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                var firstUseCaseId = await _notifier.Reader.ReadAsync(stoppingToken);
-                var useCaseIds = await CollectWindowAsync(firstUseCaseId, stoppingToken);
+                var first = await _notifier.Reader.ReadAsync(stoppingToken);
+                var changes = await CollectWindowAsync(first, stoppingToken);
 
-                await BroadcastAsync(useCaseIds, stoppingToken);
+                await BroadcastAsync(changes, stoppingToken);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -85,27 +88,29 @@ public class GraphChangeBroadcastWorker : BackgroundService
     }
 
     /// <summary>
-    /// Collects the use case IDs queued within one window of the first one.
+    /// Collects the changes queued within one window of the first one, per use case.
     /// </summary>
     /// <remarks>
     /// A fixed window rather than a delay that restarts on every change: a use case written to
     /// continuously would otherwise keep postponing its own notification.
     /// </remarks>
-    /// <param name="firstUseCaseId">The ID that opened the window.</param>
+    /// <param name="first">The change that opened the window.</param>
     /// <param name="stoppingToken">Cancellation token signalled on shutdown.</param>
-    /// <returns>The distinct use case IDs to announce.</returns>
-    private async Task<HashSet<string>> CollectWindowAsync(string firstUseCaseId, CancellationToken stoppingToken)
+    /// <returns>The changed nodes per use case to announce.</returns>
+    private async Task<Dictionary<Guid, ChangedNodes>> CollectWindowAsync(GraphChange first, CancellationToken stoppingToken)
     {
-        var useCaseIds = new HashSet<string>(StringComparer.Ordinal) { firstUseCaseId };
+        var changes = new Dictionary<Guid, ChangedNodes>();
 
         await Task.Delay(BroadcastWindow, stoppingToken);
 
-        while (_notifier.Reader.TryRead(out var useCaseId))
+        for (var change = first; change is not null; change = _notifier.Reader.TryRead(out var next) ? next : null)
         {
-            useCaseIds.Add(useCaseId);
+            if (!changes.TryGetValue(change.UseCaseId, out var nodes))
+                changes[change.UseCaseId] = nodes = new ChangedNodes();
+            nodes.Add(change.Nodes, change.CausedBy);
         }
 
-        return useCaseIds;
+        return changes;
     }
 
     /// <summary>
@@ -113,11 +118,11 @@ public class GraphChangeBroadcastWorker : BackgroundService
     /// dropped: it costs those clients one refresh, and the next change announces the use case
     /// again.
     /// </summary>
-    /// <param name="useCaseIds">The use case IDs to announce.</param>
+    /// <param name="changes">The changed nodes per use case to announce.</param>
     /// <param name="stoppingToken">Cancellation token signalled on shutdown.</param>
-    private async Task BroadcastAsync(HashSet<string> useCaseIds, CancellationToken stoppingToken)
+    private async Task BroadcastAsync(Dictionary<Guid, ChangedNodes> changes, CancellationToken stoppingToken)
     {
-        foreach (var useCaseId in useCaseIds)
+        foreach (var (useCaseId, nodes) in changes)
         {
             if (stoppingToken.IsCancellationRequested)
                 return;
@@ -126,7 +131,7 @@ public class GraphChangeBroadcastWorker : BackgroundService
             {
                 await _hub.Clients
                     .Group(GraphHub.GroupFor(useCaseId))
-                    .SendAsync(GraphHub.GraphChangedEvent, useCaseId, stoppingToken);
+                    .SendAsync(GraphHub.GraphChangedEvent, useCaseId, nodes.ToAnnouncement(), nodes.CausedBy, stoppingToken);
 
                 _logger.LogDebug("Announced changes of use case {UseCaseId}", useCaseId);
             }
@@ -135,5 +140,51 @@ public class GraphChangeBroadcastWorker : BackgroundService
                 _logger.LogError(ex, "Failed to announce changes of use case {UseCaseId}", useCaseId);
             }
         }
+    }
+
+    /// <summary>
+    /// The nodes of one use case changed within a window, each with its last change, until a change
+    /// without nodes or more than <see cref="GraphHub.MaxAnnouncedIds"/> of them make them unknown.
+    /// </summary>
+    private sealed class ChangedNodes
+    {
+        private Dictionary<string, bool>? _deletedById = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _causedBy = new(StringComparer.Ordinal);
+
+        /// <summary>The event IDs and batch IDs that caused the changes, in no particular order.</summary>
+        public IReadOnlyList<string> CausedBy => [.. _causedBy];
+
+        public void Add(GraphChanges? nodes, IReadOnlyCollection<string>? causedBy)
+        {
+            foreach (var cause in causedBy ?? [])
+            {
+                if (!string.IsNullOrEmpty(cause) && _causedBy.Count < GraphHub.MaxAnnouncedIds)
+                    _causedBy.Add(cause);
+            }
+
+            if (_deletedById is null)
+                return;
+
+            if (nodes is null)
+            {
+                _deletedById = null;
+                return;
+            }
+
+            foreach (var id in nodes.Upserted)
+                _deletedById[id] = false;
+            foreach (var id in nodes.Deleted)
+                _deletedById[id] = true;
+
+            if (_deletedById.Count > GraphHub.MaxAnnouncedIds)
+                _deletedById = null;
+        }
+
+        /// <summary>The nodes to announce, or <c>null</c> when the whole graph is to be read again.</summary>
+        public GraphChanges? ToAnnouncement() => _deletedById is null
+            ? null
+            : new GraphChanges(
+                [.. _deletedById.Where(entry => !entry.Value).Select(entry => entry.Key)],
+                [.. _deletedById.Where(entry => entry.Value).Select(entry => entry.Key)]);
     }
 }

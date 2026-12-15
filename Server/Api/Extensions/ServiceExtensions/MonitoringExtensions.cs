@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-namespace InstanceService.Api.Extensions.ServiceExtensions;
+namespace Gaeco.Instance.Api.Extensions.ServiceExtensions;
 
 /// <summary>
 /// Provides extension methods for adding health checks and monitoring services to the application.

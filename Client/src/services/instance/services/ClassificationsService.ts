@@ -12,8 +12,8 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
-import type { InstanceService_Models_Classification } from '../models/InstanceService_Models_Classification';
-import type { InstanceService_Models_ClassificationsListSet } from '../models/InstanceService_Models_ClassificationsListSet';
+import type { InstanceService_Domain_Models_Classification } from '../models/InstanceService_Domain_Models_Classification';
+import type { InstanceService_Domain_Models_ClassificationsListSet } from '../models/InstanceService_Domain_Models_ClassificationsListSet';
 import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
@@ -22,12 +22,12 @@ export class ClassificationsService {
      * Retrieve classifications. Filtered by access rights.
      * An Endpoint to retrieve all classifications that the user has access to.
      * @param useCaseId
-     * @returns InstanceService_Models_ClassificationsListSet OK
+     * @returns InstanceService_Domain_Models_ClassificationsListSet OK
      * @throws ApiError
      */
     public static getClassificationsByUseCaseUserGroup(
         useCaseId: string,
-    ): CancelablePromise<InstanceService_Models_ClassificationsListSet> {
+    ): CancelablePromise<InstanceService_Domain_Models_ClassificationsListSet> {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/api/Classifications/usecase/{useCaseId}',
@@ -46,13 +46,13 @@ export class ClassificationsService {
      * An Endpoint to retrieve a classification with properties that the user has access to.
      * @param useCaseId The useCase to filter by.
      * @param classificationId The Id of the classification to be retrieved.
-     * @returns InstanceService_Models_Classification OK
+     * @returns InstanceService_Domain_Models_Classification OK
      * @throws ApiError
      */
     public static getClassificationByUseCaseUserGroup(
         useCaseId: string,
         classificationId: string,
-    ): CancelablePromise<InstanceService_Models_Classification> {
+    ): CancelablePromise<InstanceService_Domain_Models_Classification> {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/api/Classifications/usecase/{useCaseId}/classification/{classificationId}',

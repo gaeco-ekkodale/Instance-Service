@@ -8,8 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import Box from '@mui/material/Box/Box';
-import CircularProgress from '@mui/material/CircularProgress/CircularProgress';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import type { JSX } from 'react';
 
 interface Props {
 	fullscreen: boolean;

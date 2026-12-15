@@ -30,5 +30,9 @@ export type InstanceService_Api_Dto_Request_CreateRelation = {
      * (e.g. https://ibpdi.org/ontology/2.0/addressHasBuilding).
      */
     predicateUri: string;
+    /**
+     * The version of the subject node the client loaded.
+     */
+    subjectVersion?: number | null;
 };
 

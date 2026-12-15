@@ -8,8 +8,10 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using InstanceService.Data;
-using InstanceService.Data.Options;
+using Gaeco.Instance.Api.Services;
+using Gaeco.Instance.Infrastructure;
+using Gaeco.Instance.Infrastructure.Options;
+using Gaeco.Instance.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Gremlin.Net.Driver;
@@ -17,7 +19,7 @@ using Gremlin.Net.Driver.Remote;
 using Gremlin.Net.Process.Traversal;
 using Gremlin.Net.Structure.IO.GraphBinary;
 
-namespace InstanceService.Api.Extensions.ServiceExtensions;
+namespace Gaeco.Instance.Api.Extensions.ServiceExtensions;
 
 /// <summary>
 /// Extensions for data access related operations such as Entity Framework Core, Dapper, or other ORMs.
@@ -69,19 +71,40 @@ public static class DataAccessExtensions
                 username: gremlinOptions.User,
                 password: gremlinOptions.Password);
 
+            // The Gremlin server closes connections that stay idle for a few minutes, and the first
+            // request on such a connection fails. Pinging keeps the pooled connections in use.
             return new GremlinClient(
                 gremlinServer,
-                new GraphBinaryMessageSerializer());
+                new GraphBinaryMessageSerializer(),
+                webSocketConfiguration: options =>
+                {
+                    options.KeepAliveInterval = TimeSpan.FromSeconds(30);
+                    options.KeepAliveTimeout = TimeSpan.FromSeconds(10);
+                });
         });
 
-        // "g" is the default name for the TraversalSource in TinkerPop.
-        // All Gremlin queries start with g.V() (vertices) or g.E() (edges).
+        // ArcadeDB registers one traversal source per database, named like the database.
+        // The TinkerPop default "g" points at ArcadeDB's built-in "graph" database, which the
+        // service user has no rights on (ArcadeDB enforces that since 26.x).
         services.AddSingleton<GraphTraversalSource>(provider =>
         {
             var client = provider.GetRequiredService<IGremlinClient>();
-            var remote = new DriverRemoteConnection(client, "g");
+            var gremlinOptions = provider.GetRequiredService<IOptions<GremlinOptions>>().Value;
+            var traversalSource = string.IsNullOrWhiteSpace(gremlinOptions.Database) ? "g" : gremlinOptions.Database;
+            var remote = new DriverRemoteConnection(client, traversalSource);
             return AnonymousTraversalSource.Traversal().With(remote);
         });
+
+        // The bulk writes of the graph state go to ArcadeDB's HTTP API.
+        services.AddHttpClient(nameof(ArcadeDbHttp), client => client.Timeout = TimeSpan.FromMinutes(5));
+        services.AddSingleton(provider => new ArcadeDbHttp(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(ArcadeDbHttp)),
+            provider.GetRequiredService<IOptions<GremlinOptions>>().Value));
+
+        // Registered before the Kafka consumers and workers, so it starts first.
+        services.AddHttpClient();
+        services.AddHostedService<ArcadeDbSchemaInitializer>();
+        services.AddHostedService<OrphanedGraphCleaner>();
     }
 
     private static void AddPostgres(this IServiceCollection services)
@@ -90,12 +113,15 @@ public static class DataAccessExtensions
         {
             var postgresOptions = provider.GetRequiredService<IOptions<PostgresOptions>>().Value;
 
+            // Npgsql 10 tries GSS encryption first; the .NET 10 (Ubuntu) runtime image has no
+            // libgssapi_krb5, which logs an error on every connect. Postgres runs without Kerberos.
             builder.UseNpgsql(
                 $"Host={postgresOptions.Host};" +
                 $"Port={postgresOptions.Port};" +
                 $"Database={postgresOptions.Database};" +
                 $"Username={postgresOptions.User};" +
-                $"Password={postgresOptions.Password}");
+                $"Password={postgresOptions.Password};" +
+                "GSS Encryption Mode=Disable");
         }, ServiceLifetime.Scoped, ServiceLifetime.Scoped);
     }
 }

@@ -8,7 +8,7 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-namespace InstanceService.Api.Dto;
+namespace Gaeco.Instance.Api.Dto;
 
 /// <summary>
 /// The relation between two nodes with its predicate URI and the label resolved for display.

@@ -8,10 +8,10 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using InstanceService.Models.Enum;
+using Gaeco.Instance.Domain.Models.Enums;
 using System.ComponentModel.DataAnnotations;
 
-namespace InstanceService.Api.Dto.Request;
+namespace Gaeco.Instance.Api.Dto.Request;
 
 /// <summary>
 /// Data transfer object for creating a node with optional a relation.
@@ -62,5 +62,10 @@ public class CreateInstance
         /// The direction described from the perspective of the node to be created.
         /// </summary>
         public Direction Direction { get; set; } = Direction.From;
+
+        /// <summary>
+        /// The version of the other node the client loaded, used when it is the subject of the relation.
+        /// </summary>
+        public long? Version { get; set; }
     }
 }

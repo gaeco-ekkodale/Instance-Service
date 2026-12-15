@@ -8,7 +8,7 @@
 # via any medium, is strictly prohibited except as expressly permitted
 # under that license.
 
-packageId: instance-service
+packageId: core-instance
 version: 1.0.0
 name: Instance Service
 description: "Gaeco Instance Service - Manages and classifies BIM instances in the Gaeco ecosystem."
@@ -16,8 +16,8 @@ dockerComposeFile: "docker-compose.yml"
 envSchemaFile: ".env.schema.yaml"
 iconFile: "Instance.svg"
 readmeFile: "README.md"
-documentationUrl: "https://dev.azure.com/ekkodale/gaeco/_wiki/wikis/InstanceService%20Wiki?wikiVersion=GBdev&pagePath=/developer"
-repositoryUrl: "https://dev.azure.com/ekkodale/gaeco/_git/InstanceService"
+documentationUrl: "https://github.com/gaeco-ekkodale/Instance-Service/tree/main/docs"
+repositoryUrl: "https://github.com/gaeco-ekkodale/Instance-Service"
 isPrivate: true
 tags:
   - gaeco

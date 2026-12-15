@@ -14,26 +14,28 @@ import { Route } from '../../../routes/instancesRoute';
 import {
 	type InstanceService_Api_Dto_Ontology_RelationDTO as RelationDTO,
 	InstanceService_Api_Dto_Request_CreateInstance as CreateNodeDto,
-	InstanceService_Models_Enum_Direction as Direction,
+	InstanceService_Domain_Models_Enums_Direction as Direction,
 	InstanceService_Api_Dto_InstanceRelation as InstanceRelation,
 	InstanceService_Api_Dto_Request_CreateRelation as CreateRelation,
+	type InstanceService_Api_Dto_Metadata as Metadata,
+	type InstanceService_Domain_Models_Classification as Classification,
 } from '../../../services/instance';
-import { Classification } from '../../../services/access';
 import { useCheckRelationExists, useGraphSearchParams } from '../../../hooks';
 
 interface UseHandleCreateParams {
 	relations?: InstanceRelation[] | null;
-	createNodeHandler: (node: CreateNodeDto) => Promise<any>;
-	createRelationHandler: (relation: CreateRelation) => Promise<any>;
+	createNodeHandler: (node: CreateNodeDto) => Promise<unknown>;
+	createRelationHandler: (relation: CreateRelation) => Promise<unknown>;
 	// Form state
 	relation: RelationDTO | null;
 	selectedDirection?: Direction | null;
 	selectedClassification: Classification | null;
 	newName: string;
-	newProperties: Record<string, any>;
+	/** Sent as entered, see PropertyInputField: numbers stay numbers, booleans become strings. */
+	newProperties: Record<string, unknown>;
 	hasNoTargetNode: boolean;
 	targetNodeId?: string | null;
-	targetNodeMetadata?: any;
+	targetNodeMetadata?: Metadata;
 	setTargetNodeId: (nodeId: string | undefined) => void;
 }
 
@@ -71,9 +73,9 @@ export const useHandleCreate = ({
 	// Case 1: Create a new node without any relation
 	const handleCreateNode = async (): Promise<void> => {
 		const newNode: CreateNodeDto = {
-			classificationId: selectedClassification?.id,
+			classificationId: selectedClassification?.id ?? undefined,
 			name: newName,
-			properties: newProperties,
+			properties: newProperties as CreateNodeDto['properties'],
 		};
 		await createNodeHandler(newNode);
 		setTargetNodeId(undefined);
@@ -108,14 +110,14 @@ export const useHandleCreate = ({
 		const newNode: CreateNodeDto = {
 			classificationId: selectedClassification?.id ?? targetNodeMetadata?.classificationId,
 			name: newName,
-			properties: newProperties,
+			properties: newProperties as CreateNodeDto['properties'],
 		};
 
 		const direction = selectedDirection ?? Direction.From;
 
 		newNode.relation = {
 			instanceId: nodeId!,
-			predicateUri: relation?.predicateId!,
+			predicateUri: relation?.predicateId,
 			direction: direction,
 		};
 

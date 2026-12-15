@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- xunit.v3 test projects are self-hosting executables -->
+    <OutputType>Exe</OutputType>
+    <!-- xunit.v3 4.x enables Microsoft.Testing.Platform by default, which the .NET 10 SDK refuses to run
+         through the VSTest-based `dotnet test`. Stay on VSTest (xunit.runner.visualstudio) so that
+         `dotnet test`, the Nuke ServerTest target (trx logger) and coverlet keep working. -->
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Docker.DotNet" />
+    <PackageReference Include="Gremlin.Net" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <!-- A real transaction to roll back, for the redelivery of a guideline event. -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
+    <!-- The read path of the graph state, for the benchmark. -->
+    <ProjectReference Include="..\Api\Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

@@ -10,6 +10,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { InstancesService } from '../services/instance';
+import { abortable } from '../services/abortable';
 
 /**
  * Hook to fetch a single instance's metadata.
@@ -20,7 +21,7 @@ import { InstancesService } from '../services/instance';
 export const useGetInstance = (nodeId?: string | null, useCaseId?: string | null) => {
 	return useQuery({
 		queryKey: ['nodeMetaData', nodeId],
-		queryFn: () => InstancesService.getInstance(nodeId!, useCaseId!),
+		queryFn: ({ signal }) => abortable(signal, InstancesService.getInstance(nodeId!, useCaseId!)),
 		enabled: !!nodeId && !!useCaseId,
 	});
 };

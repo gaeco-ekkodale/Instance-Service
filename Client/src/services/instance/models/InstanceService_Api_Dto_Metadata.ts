@@ -34,5 +34,21 @@ export type InstanceService_Api_Dto_Metadata = {
      * The properties of the node.
      */
     properties?: Array<InstanceService_Api_Dto_MetadataProperty> | null;
+    /**
+     * The version of the node. An edit sends the version it was based on.
+     */
+    version?: number;
+    /**
+     * active or archived.
+     */
+    status?: string | null;
+    /**
+     * When the node was archived, while it is.
+     */
+    archivedAt?: string | null;
+    /**
+     * The source that archived it, while it is archived.
+     */
+    archivedBy?: string | null;
 };
 

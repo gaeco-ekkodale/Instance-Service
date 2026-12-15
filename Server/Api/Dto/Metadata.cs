@@ -8,9 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-using Guideline.Model.Enums;
+using Gaeco.Instance.Domain.Models.Enums;
 
-namespace InstanceService.Api.Dto;
+namespace Gaeco.Instance.Api.Dto;
 
 public class Metadata
 {
@@ -38,6 +38,26 @@ public class Metadata
     /// The properties of the node.
     /// </summary>
     public IEnumerable<MetadataProperty> Properties { get; set; } = [];
+
+    /// <summary>
+    /// The version of the node. An edit sends the version it was based on.
+    /// </summary>
+    public long Version { get; set; }
+
+    /// <summary>
+    /// <c>active</c> or <c>archived</c>.
+    /// </summary>
+    public string Status { get; set; } = "active";
+
+    /// <summary>
+    /// When the node was archived, while it is.
+    /// </summary>
+    public DateTimeOffset? ArchivedAt { get; set; }
+
+    /// <summary>
+    /// The effective source that archived it, e.g. <c>instance</c> or <c>excelimport/{sourceId}</c>, while it is archived.
+    /// </summary>
+    public string? ArchivedBy { get; set; }
 }
 
 /// <summary>
@@ -59,6 +79,12 @@ public class MetadataProperty
     /// The value of the property in an instance
     /// </summary>
     public string Value { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Who set the value, as the event router names its effective source: the module, with its
+    /// sub-source if it gave one (<c>app-excel-importer/Rooms.xlsx</c>); <c>null</c> when unknown.
+    /// </summary>
+    public string? Source { get; set; }
 
     /// <summary>
     /// The name of the property set that the property belongs to

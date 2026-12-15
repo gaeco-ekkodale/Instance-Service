@@ -10,6 +10,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { ClassificationsService } from '../services/instance';
+import { abortable } from '../services/abortable';
 
 /**
  * Hook to fetch classification details for a given classification and use case.
@@ -20,7 +21,7 @@ import { ClassificationsService } from '../services/instance';
 export const useGetClassification = (useCaseId?: string, classificationId?: string) => {
 	return useQuery({
 		queryKey: ['classification', classificationId, useCaseId],
-		queryFn: () => ClassificationsService.getClassificationByUseCaseUserGroup(useCaseId!, classificationId!),
+		queryFn: ({ signal }) => abortable(signal, ClassificationsService.getClassificationByUseCaseUserGroup(useCaseId!, classificationId!)),
 		enabled: !!classificationId && !!useCaseId,
 	});
 };

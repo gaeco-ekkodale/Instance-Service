@@ -10,6 +10,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { OntologyService } from '../services/instance/services/OntologyService';
+import { abortable } from '../services/abortable';
 
 /**
  * Hook to fetch possible relations for a given classification.
@@ -19,7 +20,7 @@ import { OntologyService } from '../services/instance/services/OntologyService';
 export const useGetRelations = (classificationId?: string) => {
 	return useQuery({
 		queryKey: ['possibleRelations', classificationId],
-		queryFn: () => OntologyService.getRelations(classificationId!),
+		queryFn: ({ signal }) => abortable(signal, OntologyService.getRelations(classificationId!)),
 		enabled: !!classificationId,
 	});
 };

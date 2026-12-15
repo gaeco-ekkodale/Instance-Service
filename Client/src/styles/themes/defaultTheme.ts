@@ -8,7 +8,9 @@
 // via any medium, is strictly prohibited except as expressly permitted
 // under that license.
 
-import { createTheme } from '@mui/material';
+import { createTheme, darken, lighten } from '@mui/material';
+import { HOST_PRIMARY, HOST_SECONDARY, TEXT_COLOUR } from '../hostColours';
+import { buttonComponents } from './buttons';
 
 interface ThemeColors {
 	primaryColor: string;
@@ -19,19 +21,20 @@ interface ThemeColors {
 	primaryColorLight: string;
 }
 
+/** The colours of the PluginHost, which every module shares. */
 export const Themecolors: ThemeColors = {
 	backgroundColor: '#FFFFFF',
-	primaryColor: '#001A4A',
-	secondaryColorLight: '#03ffd4',
-	secondaryColor: '#00ecc4',
-	primaryColorDark: '#ff9900',
-	primaryColorLight: '#518eff',
+	primaryColor: HOST_PRIMARY,
+	secondaryColorLight: lighten(HOST_SECONDARY, 0.3),
+	secondaryColor: HOST_SECONDARY,
+	primaryColorDark: darken(HOST_PRIMARY, 0.25),
+	primaryColorLight: lighten(HOST_PRIMARY, 0.4),
 };
 
 const baseTheme = {
 	palette: {
 	  action: {
-		disabled: Themecolors.primaryColor,
+		disabled: TEXT_COLOUR,
 	  },
 	  primary: {
 		main: Themecolors.primaryColor,
@@ -51,47 +54,30 @@ const baseTheme = {
 		default: '#FFFFFF',
 	  },
 	  text: {
-		primary: Themecolors.primaryColor,
-		disabled: Themecolors.primaryColor,
+		primary: TEXT_COLOUR,
+		disabled: TEXT_COLOUR,
 	  },
 	  body: { backgroundColor: '#313131' },
 	},
 	typography: {
 	  allVariants: {
-		color: Themecolors.primaryColor,
+		color: TEXT_COLOUR,
 	  },
 	  h5: {
-		color: Themecolors.primaryColor,
+		color: TEXT_COLOUR,
 	  },
 	},
   };
   
   export const defaultTheme = createTheme({
 	components: {
-		MuiButton: {
-			styleOverrides: {
-			  root: {
-				'&.MuiButton-containedPrimary': {
-				  backgroundColor: Themecolors.primaryColor,
-				  '&:hover': {
-					backgroundColor: Themecolors.primaryColorDark,
-				  },
-				},
-				'&.MuiButton-containedSecondary': {
-				  backgroundColor: Themecolors.secondaryColor,
-				  '&:hover': {
-					backgroundColor: Themecolors.secondaryColorLight,
-				  },
-				},
-			  },
-			},
-		  },		  
+		...buttonComponents,
 	  MuiTooltip: {
 		styleOverrides: {
 		  tooltip: {
 			backgroundColor: '#FFFFFF',
 			fontSize: 15,
-			color: Themecolors.primaryColor,
+			color: TEXT_COLOUR,
 			boxShadow: '0 0 10px rgba(0, 0, 0, 0.2)',
 		  },
 		},

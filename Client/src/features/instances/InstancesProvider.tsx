@@ -28,5 +28,9 @@ export const InstancesProvider = ({ children }: Readonly<{ children: ReactNode }
 	// guaranteed to be mounted while the other is looked at.
 	useGraphChangeNotifications(data.useCaseId)
 
-	return <InstancesContext.Provider value={instances}>{children}</InstancesContext.Provider>
+	return (
+		<InstancesContext.Provider value={instances}>
+			{children}
+		</InstancesContext.Provider>
+	)
 }
