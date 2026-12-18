@@ -137,12 +137,13 @@ export function StillMenu({
 	useEffect(() => {
 		const element = ref.current;
 		if (!searchPlaceholder && !steered) element?.focus();
-		const close = (event: MouseEvent) => {
+		// A pointer press, not mousedown: a touch on the canvas sends no mousedown.
+		const close = (event: PointerEvent) => {
 			const target = event.target as Node;
 			if (!element?.contains(target) && !anchor?.contains(target)) onClose();
 		};
-		document.addEventListener('mousedown', close);
-		return () => document.removeEventListener('mousedown', close);
+		document.addEventListener('pointerdown', close);
+		return () => document.removeEventListener('pointerdown', close);
 	}, [onClose, searchPlaceholder, anchor, steered]);
 	useEffect(() => {
 		ref.current?.querySelector(`[data-choice="${active}"]`)?.scrollIntoView({ block: 'nearest' });

@@ -8,13 +8,13 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
-  <!-- In-house packages, exact versions: 0.9.5-dev.N sorts below the older 1.x/3.x packages of the same id. -->
+  <!-- In-house packages, exact versions: 0.9.5 sorts below the older 1.x/3.x packages of the same id. -->
   <ItemGroup>
-    <PackageVersion Include="Gaeco.Access.Projection" Version="0.9.5-dev.5" />
-    <PackageVersion Include="Gaeco.Graph.Contracts" Version="0.9.5-dev.3" />
-    <PackageVersion Include="Gaeco.Guideline.Projection" Version="0.9.5-dev.3" />
-    <PackageVersion Include="Gaeco.Ontology.Projection" Version="0.9.5-dev.3" />
-    <PackageVersion Include="Gaeco.UseCase.Projection" Version="0.9.5-dev.3" />
+    <PackageVersion Include="Gaeco.Access.Projection" Version="0.9.5" />
+    <PackageVersion Include="Gaeco.Graph.Contracts" Version="0.9.5" />
+    <PackageVersion Include="Gaeco.Guideline.Projection" Version="0.9.5" />
+    <PackageVersion Include="Gaeco.Ontology.Projection" Version="0.9.5" />
+    <PackageVersion Include="Gaeco.UseCase.Projection" Version="0.9.5" />
   </ItemGroup>
 
   <ItemGroup>
@@ -67,7 +67,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Build (Nuke)">
-    <!-- Shared build of the gaeco repos; brings NUKE and the patched transitive versions. -->
+    <!-- Only the CI build (build/, not part of the public repository) uses it; brings NUKE and the patched transitive versions. -->
     <PackageVersion Include="Gaeco.Pipelines.Build" Version="1.*" />
   </ItemGroup>
 

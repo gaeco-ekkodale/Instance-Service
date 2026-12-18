@@ -67,7 +67,7 @@ public class ArchivedEdges : IAsyncLifetime
     public async Task When_AnInstanceIsArchived_Then_ItKeepsItsEdges_ButEveryReadLeavesThemOut()
     {
         // Arrange
-        var (rondo, eg, room) = await BuildingStoreySpace();
+        var (riverside, eg, room) = await BuildingStoreySpace();
 
         // Act
         await SetStatus(eg, InstanceStatus.Archived, version: 2);
@@ -76,21 +76,21 @@ public class ArchivedEdges : IAsyncLifetime
         (await EdgeCount(eg)).ShouldBe(2);
 
         var graph = await instanceRepository.GetGraph(UseCase, Classifications, Ct);
-        graph.Instances.Select(i => i.Id).ShouldBe([rondo, room], ignoreOrder: true);
+        graph.Instances.Select(i => i.Id).ShouldBe([riverside, room], ignoreOrder: true);
         graph.Relations.ShouldBeEmpty();
 
-        var part = await instanceRepository.GetGraphPart(UseCase, [rondo, room], Classifications, Ct);
-        part.Instances.Select(i => i.Id).ShouldBe([rondo, room], ignoreOrder: true);
+        var part = await instanceRepository.GetGraphPart(UseCase, [riverside, room], Classifications, Ct);
+        part.Instances.Select(i => i.Id).ShouldBe([riverside, room], ignoreOrder: true);
         part.Relations.ShouldBeEmpty();
 
-        var neighbourhood = await instanceRepository.GetNeighbourhood(UseCase, rondo, Classifications, limit: 10, Ct);
+        var neighbourhood = await instanceRepository.GetNeighbourhood(UseCase, riverside, Classifications, limit: 10, Ct);
         neighbourhood!.Neighbours.ShouldBeEmpty();
         neighbourhood.Relations.ShouldBeEmpty();
         neighbourhood.NeighbourCount.ShouldBe(0);
 
         (await instanceRepository.GetInstances(UseCase, Classifications, ct: Ct)).SelectMany(i => i.Relations).ShouldBeEmpty();
-        (await instanceRepository.GetInstances(ct: Ct)).Single(i => i.Id == rondo).Relations.ShouldBeEmpty();
-        (await instanceRepository.GetInstance(rondo, Ct))!.Relations.ShouldBeEmpty();
+        (await instanceRepository.GetInstances(ct: Ct)).Single(i => i.Id == riverside).Relations.ShouldBeEmpty();
+        (await instanceRepository.GetInstance(riverside, Ct))!.Relations.ShouldBeEmpty();
         (await instanceRepository.GetInstance(eg, Ct))!.Relations.ShouldBeEmpty();
         (await instanceRepository.CountRelations(UseCase, Classifications, Ct)).ShouldBeEmpty();
     }
@@ -99,7 +99,7 @@ public class ArchivedEdges : IAsyncLifetime
     public async Task When_AnArchivedInstanceIsRestored_Then_ItsEdgesAreReadAgain()
     {
         // Arrange
-        var (rondo, eg, room) = await BuildingStoreySpace();
+        var (riverside, eg, room) = await BuildingStoreySpace();
         await SetStatus(eg, InstanceStatus.Archived, version: 2);
 
         // Act
@@ -108,11 +108,11 @@ public class ArchivedEdges : IAsyncLifetime
         // Assert
         (await instanceRepository.GetGraph(UseCase, Classifications, Ct)).Relations
             .Select(r => (r.SubjectId, r.PredicateUri, r.ObjectId))
-            .ShouldBe([(rondo, "hasStorey", eg), (eg, "hasSpace", room)], ignoreOrder: true);
+            .ShouldBe([(riverside, "hasStorey", eg), (eg, "hasSpace", room)], ignoreOrder: true);
         (await instanceRepository.GetGraphPart(UseCase, [eg], Classifications, Ct)).Relations.Count.ShouldBe(2);
-        (await instanceRepository.GetNeighbourhood(UseCase, rondo, Classifications, limit: 10, Ct))!.Neighbours
+        (await instanceRepository.GetNeighbourhood(UseCase, riverside, Classifications, limit: 10, Ct))!.Neighbours
             .ShouldHaveSingleItem().Id.ShouldBe(eg);
-        (await instanceRepository.GetInstance(rondo, Ct))!.Relations.ShouldHaveSingleItem().ObjectId.ShouldBe(eg);
+        (await instanceRepository.GetInstance(riverside, Ct))!.Relations.ShouldHaveSingleItem().ObjectId.ShouldBe(eg);
         (await instanceRepository.CountRelations(UseCase, Classifications, Ct)).Sum(link => link.Count).ShouldBe(2);
     }
 
@@ -120,7 +120,7 @@ public class ArchivedEdges : IAsyncLifetime
     public async Task When_AnArchivedInstanceIsDeleted_Then_ItsEdgesGoWithIt()
     {
         // Arrange
-        var (rondo, eg, room) = await BuildingStoreySpace();
+        var (riverside, eg, room) = await BuildingStoreySpace();
         await SetStatus(eg, InstanceStatus.Archived, version: 2);
 
         // Act
@@ -128,7 +128,7 @@ public class ArchivedEdges : IAsyncLifetime
         await instanceRepository.FlushStaged(Ct);
 
         // Assert
-        (await EdgeCount(rondo)).ShouldBe(0);
+        (await EdgeCount(riverside)).ShouldBe(0);
         (await EdgeCount(room)).ShouldBe(0);
         (await instanceRepository.GetMetadata(eg, Ct)).ShouldBeNull();
     }
@@ -136,13 +136,13 @@ public class ArchivedEdges : IAsyncLifetime
     /// <summary>A building with a storey with a space, all active.</summary>
     private async Task<(string Building, string Storey, string Space)> BuildingStoreySpace()
     {
-        var rondo = Stage(building, "RONDO");
+        var riverside = Stage(building, "RIVERSIDE");
         var eg = Stage(storey, "EG");
         var room = Stage(space, "Space 1");
-        instanceRepository.StageRelation(UseCase, rondo, eg, "hasStorey");
+        instanceRepository.StageRelation(UseCase, riverside, eg, "hasStorey");
         instanceRepository.StageRelation(UseCase, eg, room, "hasSpace");
         await instanceRepository.FlushStaged(Ct);
-        return (rondo, eg, room);
+        return (riverside, eg, room);
     }
 
     private string Stage(string classificationId, string name)

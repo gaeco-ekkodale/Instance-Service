@@ -15,6 +15,7 @@ import {
 } from '../../../services/instance';
 import { useEffect, useMemo, useState } from 'react';
 import { useGetRelations } from '../../../hooks';
+import { endTakes } from '../../../utils/ontologyClasses';
 
 interface CreateWithRelationshipProps {
 	selectedClassificationId: string;
@@ -27,6 +28,9 @@ interface RelationValue {
 	predicateId: string;
 }
 
+const onePerPredicate = (relations: RelationDTO[] | undefined) =>
+	[...new Map((relations ?? []).map(relation => [relation.predicateId, relation])).values()];
+
 export const CreateWithRelationship = ({ sourceNodeClassificationId, selectedClassificationId, setRelation }: CreateWithRelationshipProps) => {
 	const [value, setValue] = useState<string>('');
 
@@ -34,15 +38,16 @@ export const CreateWithRelationship = ({ sourceNodeClassificationId, selectedCla
 
 	const decodedClassificationId = decodeURIComponent(selectedClassificationId);
 
-	const lrRelations = useMemo(() => possibleRelations?.filter(relation =>
-		relation.subjectId === sourceNodeClassificationId &&
-		relation.objectId === decodedClassificationId
-	) ?? [], [possibleRelations, sourceNodeClassificationId, decodedClassificationId]);
+	// A domain or range of owl:Thing takes either class; a predicate is offered once per direction.
+	const lrRelations = useMemo(() => onePerPredicate(possibleRelations?.filter(relation =>
+		endTakes(relation.subjectId, sourceNodeClassificationId) &&
+		endTakes(relation.objectId, decodedClassificationId)
+	)), [possibleRelations, sourceNodeClassificationId, decodedClassificationId]);
 
-	const rlRelations = useMemo(() => possibleRelations?.filter(relation =>
-		relation.subjectId === decodedClassificationId &&
-		relation.objectId === sourceNodeClassificationId
-	) ?? [], [possibleRelations, sourceNodeClassificationId, decodedClassificationId]);
+	const rlRelations = useMemo(() => onePerPredicate(possibleRelations?.filter(relation =>
+		endTakes(relation.subjectId, decodedClassificationId) &&
+		endTakes(relation.objectId, sourceNodeClassificationId)
+	)), [possibleRelations, sourceNodeClassificationId, decodedClassificationId]);
 
 	/** The only possible relation, which is then selected without asking. */
 	const onlyRelation = useMemo((): { relation: RelationDTO; direction: Direction } | null => {
@@ -91,18 +96,10 @@ export const CreateWithRelationship = ({ sourceNodeClassificationId, selectedCla
 							const relationValue: RelationValue = JSON.parse(selectedValue);
 
 							if (relationValue.direction === Direction.From) {
-								const selectedRelation = lrRelations?.find((relation) =>
-									relation.predicateId === relationValue.predicateId
-									&& relation.subjectId === sourceNodeClassificationId
-									&& relation.objectId === decodedClassificationId
-								);
+								const selectedRelation = lrRelations.find((relation) => relation.predicateId === relationValue.predicateId);
 								if (selectedRelation) setRelation(selectedRelation, relationValue.direction);
 							} else if (relationValue.direction === Direction.To) {
-								const selectedRelation = rlRelations?.find((relation) =>
-									relation.predicateId === relationValue.predicateId
-									&& relation.objectId === sourceNodeClassificationId
-									&& relation.subjectId === decodedClassificationId
-								);
+								const selectedRelation = rlRelations.find((relation) => relation.predicateId === relationValue.predicateId);
 								if (selectedRelation) setRelation(selectedRelation, relationValue.direction);
 							}
 						} catch {
@@ -112,7 +109,7 @@ export const CreateWithRelationship = ({ sourceNodeClassificationId, selectedCla
 				}}
 			>
 				{lrRelations?.map((relation) => {
-					const displayText = `(${SplitRelationUrl(relation.subjectId)})-[${relation.label || SplitRelationUrl(relation.predicateId)}]->(${SplitRelationUrl(relation.objectId)})`;
+					const displayText = `(${SplitRelationUrl(sourceNodeClassificationId)})-[${relation.label || SplitRelationUrl(relation.predicateId)}]->(${SplitRelationUrl(decodedClassificationId)})`;
 					const value: RelationValue = { direction: Direction.From, predicateId: relation.predicateId ?? '' };
 					return (
 						<MenuItem
@@ -124,7 +121,7 @@ export const CreateWithRelationship = ({ sourceNodeClassificationId, selectedCla
 					);
 				})}
 				{rlRelations?.map((relation) => {
-					const displayText = `(${SplitRelationUrl(relation.objectId)})<-[${relation.label || SplitRelationUrl(relation.predicateId)}]-(${SplitRelationUrl(relation.subjectId)})`;
+					const displayText = `(${SplitRelationUrl(sourceNodeClassificationId)})<-[${relation.label || SplitRelationUrl(relation.predicateId)}]-(${SplitRelationUrl(decodedClassificationId)})`;
 					const value: RelationValue = { direction: Direction.To, predicateId: relation.predicateId ?? '' };
 					return (
 						<MenuItem

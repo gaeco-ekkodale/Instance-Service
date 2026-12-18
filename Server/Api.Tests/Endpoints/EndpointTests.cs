@@ -72,7 +72,7 @@ public class EndpointTests(InstanceServiceApp app) : TestBase<InstanceServiceApp
         var building = new Instance
         {
             Id = "b1",
-            Name = "RONDO",
+            Name = "RIVERSIDE",
             ClassificationId = Building,
             Relations =
             [
@@ -100,7 +100,7 @@ public class EndpointTests(InstanceServiceApp app) : TestBase<InstanceServiceApp
 
         var instance = json["instances"]!.AsArray().ShouldHaveSingleItem()!;
         instance.ToJsonString().ShouldBe(
-            """{"id":"b1","name":"RONDO","classificationId":"https://ibpdi.datacat.org/class/Building","classificationName":"Building","guidelineName":"IBPDI","version":0,"status":"active","accessibility":"ReadOnly"}""");
+            """{"id":"b1","name":"RIVERSIDE","classificationId":"https://ibpdi.datacat.org/class/Building","classificationName":"Building","guidelineName":"IBPDI","version":0,"status":"active","accessibility":"ReadOnly"}""");
 
         var relations = json["relations"]!.AsArray();
         relations.Count.ShouldBe(2);
@@ -124,7 +124,7 @@ public class EndpointTests(InstanceServiceApp app) : TestBase<InstanceServiceApp
         ]);
         app.Instances.ReturnsGraph(
         [
-            new Instance { Id = "b1", Name = "RONDO", ClassificationId = Building, Relations = [new() { SubjectId = "b1", ObjectId = "a1", PredicateUri = HasAddress }] },
+            new Instance { Id = "b1", Name = "RIVERSIDE", ClassificationId = Building, Relations = [new() { SubjectId = "b1", ObjectId = "a1", PredicateUri = HasAddress }] },
             new Instance { Id = "a1", Name = "Street 1", ClassificationId = Address },
             new Instance { Id = "s1", Name = "Vault", ClassificationId = Secret, Relations = [new() { SubjectId = "s1", ObjectId = "a1", PredicateUri = HasAddress }] },
             new Instance { Id = "b2", Name = "Other", ClassificationId = Building },
@@ -142,7 +142,7 @@ public class EndpointTests(InstanceServiceApp app) : TestBase<InstanceServiceApp
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(Cancellation))!;
         json["instances"]!.AsArray().ShouldHaveSingleItem()!.ToJsonString().ShouldBe(
-            """{"id":"b1","name":"RONDO","classificationId":"https://ibpdi.datacat.org/class/Building","classificationName":"https://ibpdi.datacat.org/class/Building","guidelineName":"","version":0,"status":"active","accessibility":"FullControl"}""");
+            """{"id":"b1","name":"RIVERSIDE","classificationId":"https://ibpdi.datacat.org/class/Building","classificationName":"https://ibpdi.datacat.org/class/Building","guidelineName":"","version":0,"status":"active","accessibility":"FullControl"}""");
         json["relations"]!.AsArray().ShouldHaveSingleItem()!.ToJsonString().ShouldBe(
             """{"subjectId":"b1","objectId":"a1","predicateUri":"https://ibpdi.org/ontology/2.0/hasAddress","label":"has Address"}""");
         // Read among the classifications with a right only, and stopped with the request.
@@ -191,7 +191,7 @@ public class EndpointTests(InstanceServiceApp app) : TestBase<InstanceServiceApp
         ]);
         app.Instances.ReturnsGraph(
         [
-            new Instance { Id = "b1", Name = "RONDO", ClassificationId = Building },
+            new Instance { Id = "b1", Name = "RIVERSIDE", ClassificationId = Building },
             new Instance { Id = "a1", Name = "Street 1", ClassificationId = Address },
         ]);
         app.Ontology.GetRelationLabelsAsync(Arg.Any<CancellationToken>()).Returns(new Dictionary<string, string>());

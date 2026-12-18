@@ -428,3 +428,6 @@ _docker/*.zip
 .env.local
 .env.*.local
 !*.example
+
+# Local copy of _docker/nuget.config.example with a GitHub token
+/_docker/nuget.config

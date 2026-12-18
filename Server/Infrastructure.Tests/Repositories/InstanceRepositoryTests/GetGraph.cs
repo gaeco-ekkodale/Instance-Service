@@ -40,7 +40,7 @@ public class GetGraph
     public async Task When_EveryInstanceIsSelected_Then_EachComesOnce_WithEachRelationOnce()
     {
         // Arrange
-        var building = await instanceRepository.CreateInstance(UseCase, "RONDO", "Building", []);
+        var building = await instanceRepository.CreateInstance(UseCase, "RIVERSIDE", "Building", []);
         var address = await instanceRepository.CreateInstance(UseCase, "Street 1", "Address", []);
         var loner = await instanceRepository.CreateInstance(UseCase, "loner", "Address", []);
         await instanceRepository.CreateRelations(
@@ -52,7 +52,7 @@ public class GetGraph
 
         // Assert
         graph.Instances.Select(i => (i.Id, i.Name, i.ClassificationId)).ShouldBe(
-            [(building, "RONDO", "Building"), (address, "Street 1", "Address"), (loner, "loner", "Address")], ignoreOrder: true);
+            [(building, "RIVERSIDE", "Building"), (address, "Street 1", "Address"), (loner, "loner", "Address")], ignoreOrder: true);
         Triples(graph).ShouldBe([(building, "hasAddress", address), (address, "isAddressOf", building)], ignoreOrder: true);
     }
 

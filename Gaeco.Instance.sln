@@ -17,8 +17,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "01-Application", "01-Applic
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "02-Tests", "02-Tests", "{1C67723C-F6FE-4D84-A8E9-7C35DDDDD310}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "_build", "build\_build.csproj", "{4056BD12-5FA8-4D2E-274A-7E85E858A5FC}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -45,8 +43,6 @@ Global
 		{65AEB3A2-32FF-7401-A7F8-87BE5C0B10AF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{65AEB3A2-32FF-7401-A7F8-87BE5C0B10AF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{65AEB3A2-32FF-7401-A7F8-87BE5C0B10AF}.Release|Any CPU.Build.0 = Release|Any CPU
-		{4056BD12-5FA8-4D2E-274A-7E85E858A5FC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{4056BD12-5FA8-4D2E-274A-7E85E858A5FC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

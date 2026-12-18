@@ -50,14 +50,14 @@ public class StagedWrites
 
         // Act
         var stored = instanceRepository.StageNode(
-            null, id, Building, UseCase, "RONDO", new Dictionary<string, string?> { ["code"] = "1" });
+            null, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?> { ["code"] = "1" });
         await instanceRepository.FlushStaged();
 
         // Assert
         stored.Id.ShouldBe(id);
         stored.Properties.ShouldBe(new Dictionary<string, string> { ["code"] = "1" });
         (await instanceRepository.GetMetadata(id))!.Properties.ShouldBe(new Dictionary<string, string> { ["code"] = "1" });
-        (await VertexName(id)).ShouldBe("RONDO");
+        (await VertexName(id)).ShouldBe("RIVERSIDE");
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class StagedWrites
     {
         // Arrange
         var id = Guid.NewGuid().ToString();
-        instanceRepository.StageNode(null, id, Building, UseCase, "RONDO", new Dictionary<string, string?>());
+        instanceRepository.StageNode(null, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?>());
 
         // Act
         instanceRepository.DiscardStaged();
@@ -82,21 +82,21 @@ public class StagedWrites
         // Arrange
         var id = Guid.NewGuid().ToString();
         instanceRepository.StageNode(
-            null, id, Building, UseCase, "RONDO", new Dictionary<string, string?> { ["code"] = "1", ["year"] = "1990" });
+            null, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?> { ["code"] = "1", ["year"] = "1990" });
         await instanceRepository.FlushStaged();
         var existing = (await instanceRepository.GetMetadata([id]))[id];
 
         // Act
         var stored = instanceRepository.StageNode(
-            existing, id, Building, UseCase, "Rondo II", new Dictionary<string, string?> { ["code"] = "2", ["year"] = null });
+            existing, id, Building, UseCase, "Riverside II", new Dictionary<string, string?> { ["code"] = "2", ["year"] = null });
         await instanceRepository.FlushStaged();
 
         // Assert
         stored.ShouldBeSameAs(existing);
         var reread = await instanceRepository.GetMetadata(id);
-        reread!.Name.ShouldBe("Rondo II");
+        reread!.Name.ShouldBe("Riverside II");
         reread.Properties.ShouldBe(new Dictionary<string, string> { ["code"] = "2" });
-        (await VertexName(id)).ShouldBe("Rondo II");
+        (await VertexName(id)).ShouldBe("Riverside II");
     }
 
     [Fact]
@@ -108,16 +108,16 @@ public class StagedWrites
             null, id, Building, UseCase, "Unnamed", new Dictionary<string, string?> { ["code"] = "1" });
 
         // Act: a state replaces the values, it does not add to them.
-        instanceRepository.StageNode(staged, id, Building, UseCase, "RONDO", new Dictionary<string, string?> { ["year"] = "1990" }, version: 2);
-        instanceRepository.StageName(staged, "RONDO II");
+        instanceRepository.StageNode(staged, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?> { ["year"] = "1990" }, version: 2);
+        instanceRepository.StageName(staged, "RIVERSIDE II");
         await instanceRepository.FlushStaged();
 
         // Assert
         var reread = await instanceRepository.GetMetadata(id);
-        reread!.Name.ShouldBe("RONDO II");
+        reread!.Name.ShouldBe("RIVERSIDE II");
         reread.Version.ShouldBe(2);
         reread.Properties.ShouldBe(new Dictionary<string, string> { ["year"] = "1990" });
-        (await VertexName(id)).ShouldBe("RONDO II");
+        (await VertexName(id)).ShouldBe("RIVERSIDE II");
     }
 
     [Fact]
@@ -126,19 +126,19 @@ public class StagedWrites
         // The shape an interrupted write leaves behind: the row is there, the vertex is not.
         // Arrange
         var id = Guid.NewGuid().ToString();
-        instanceRepository.StageNode(null, id, Building, UseCase, "RONDO", new Dictionary<string, string?>());
+        instanceRepository.StageNode(null, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?>());
         await instanceRepository.FlushStaged();
         await g.V().Has("Instance", "Id", id).Drop().Promise(t => t.Iterate());
         var existing = (await instanceRepository.GetMetadata([id]))[id];
 
         // Act
-        instanceRepository.StageNode(existing, id, Building, UseCase, "RONDO", new Dictionary<string, string?>());
+        instanceRepository.StageNode(existing, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?>());
         await instanceRepository.FlushStaged();
 
         // Assert
         (await g.V().Has("Instance", "Id", id).Values<object>("ClassificationId").Promise(t => t.ToList()))
             .ShouldBe([Building]);
-        (await VertexName(id)).ShouldBe("RONDO");
+        (await VertexName(id)).ShouldBe("RIVERSIDE");
     }
 
     [Fact]
@@ -151,12 +151,12 @@ public class StagedWrites
             .Promise(t => t.Iterate());
 
         // Act
-        instanceRepository.StageNode(null, id, Building, UseCase, "RONDO", new Dictionary<string, string?>());
+        instanceRepository.StageNode(null, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?>());
         await instanceRepository.FlushStaged();
 
         // Assert
         (await instanceRepository.GetMetadata(id)).ShouldNotBeNull();
-        (await g.V().Has("Instance", "Id", id).Values<string>("Name").Promise(t => t.ToList())).ShouldBe(["RONDO"]);
+        (await g.V().Has("Instance", "Id", id).Values<string>("Name").Promise(t => t.ToList())).ShouldBe(["RIVERSIDE"]);
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public class StagedWrites
     {
         // Arrange
         var id = Guid.NewGuid().ToString();
-        instanceRepository.StageNode(null, id, Building, UseCase, "RONDO", new Dictionary<string, string?> { ["code"] = "1" });
+        instanceRepository.StageNode(null, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?> { ["code"] = "1" });
         await instanceRepository.FlushStaged();
 
         // Act
@@ -230,7 +230,7 @@ public class StagedWrites
         // Assert
         found.Keys.ShouldBe([id]);
         var node = found[id];
-        node.Name.ShouldBe("RONDO");
+        node.Name.ShouldBe("RIVERSIDE");
         node.ClassificationId.ShouldBe(Building);
         node.Status.ShouldBe(InstanceStatus.Active);
         node.Properties.ShouldBeEmpty();
@@ -246,13 +246,13 @@ public class StagedWrites
         var existing = (await instanceRepository.GetMetadata([id]))[id];
 
         // Act
-        instanceRepository.StageName(existing, "RONDO");
+        instanceRepository.StageName(existing, "RIVERSIDE");
         await instanceRepository.FlushStaged();
 
         // Assert
-        existing.Name.ShouldBe("RONDO");
-        (await instanceRepository.GetMetadata(id))!.Name.ShouldBe("RONDO");
-        (await VertexName(id)).ShouldBe("RONDO");
+        existing.Name.ShouldBe("RIVERSIDE");
+        (await instanceRepository.GetMetadata(id))!.Name.ShouldBe("RIVERSIDE");
+        (await VertexName(id)).ShouldBe("RIVERSIDE");
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public class StagedWrites
         // A source withdrew its values and asserted the node again without them.
         // Arrange
         var id = Guid.NewGuid().ToString();
-        instanceRepository.StageNode(null, id, Building, UseCase, "RONDO", new Dictionary<string, string?> { [BuildingName] = "RONDO" });
+        instanceRepository.StageNode(null, id, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?> { [BuildingName] = "RIVERSIDE" });
         await instanceRepository.FlushStaged();
         var existing = (await instanceRepository.GetMetadata([id]))[id];
 
@@ -300,20 +300,20 @@ public class StagedWrites
         // Arrange
         var id = Guid.NewGuid().ToString();
         var classification = $"Building-{Guid.NewGuid()}";
-        instanceRepository.StageNode(null, id, classification, UseCase, "RONDO", new Dictionary<string, string?> { ["code"] = "1" });
+        instanceRepository.StageNode(null, id, classification, UseCase, "RIVERSIDE", new Dictionary<string, string?> { ["code"] = "1" });
         await instanceRepository.FlushStaged();
         var existing = (await instanceRepository.GetMetadata([id]))[id];
 
         // Act
-        instanceRepository.StageNode(existing, id, classification, UseCase, "RONDO", new Dictionary<string, string?> { ["code"] = "1" },
+        instanceRepository.StageNode(existing, id, classification, UseCase, "RIVERSIDE", new Dictionary<string, string?> { ["code"] = "1" },
             status: InstanceStatus.Archived, version: 2);
         await instanceRepository.FlushStaged();
 
         // Assert
-        (await VertexName(id)).ShouldBe("RONDO");
+        (await VertexName(id)).ShouldBe("RIVERSIDE");
         (await instanceRepository.GetGraph(UseCase, [classification])).Instances.ShouldBeEmpty();
         (await instanceRepository.GetInstances(UseCase, [classification])).ShouldBeEmpty();
-        (await instanceRepository.SearchInstances(UseCase, [classification], "RONDO", 10)).ShouldBeEmpty();
+        (await instanceRepository.SearchInstances(UseCase, [classification], "RIVERSIDE", 10)).ShouldBeEmpty();
         (await instanceRepository.CountInstances(UseCase, [classification])).ShouldBeEmpty();
         (await instanceRepository.GetArchived(UseCase, [classification], 10)).ShouldHaveSingleItem().Id.ShouldBe(id);
         (await instanceRepository.GetInstance(id))!.Status.ShouldBe(InstanceStatus.Archived);

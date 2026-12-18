@@ -30,13 +30,13 @@ public class InstanceNamingTests
     public void FromProperties_WithANameProperty_UsesItsValue()
     {
         // Arrange
-        var properties = Values((BuildingName, "RONDO"), (BuildingCode, "1000000001"));
+        var properties = Values((BuildingName, "RIVERSIDE"), (BuildingCode, "1000000001"));
 
         // Act
         var name = InstanceNaming.FromProperties(properties);
 
         // Assert
-        name.ShouldBe("RONDO");
+        name.ShouldBe("RIVERSIDE");
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class InstanceNamingTests
         // StreetName would otherwise name every address after its street, and the building it
         // belongs to would never be reached. Only a property whose last segment *is* Name counts.
         // Arrange
-        var properties = Values((StreetName, "Barthstraße"), (City, "München"));
+        var properties = Values((StreetName, "Bergstraße"), (City, "München"));
 
         // Act
         var name = InstanceNaming.FromProperties(properties);
@@ -87,10 +87,10 @@ public class InstanceNamingTests
     public void FromProperties_TrimsTheValue()
     {
         // Act
-        var name = InstanceNaming.FromProperties(Values((BuildingName, "  RONDO  ")));
+        var name = InstanceNaming.FromProperties(Values((BuildingName, "  RIVERSIDE  ")));
 
         // Assert
-        name.ShouldBe("RONDO");
+        name.ShouldBe("RIVERSIDE");
     }
 
     [Fact]
@@ -109,13 +109,13 @@ public class InstanceNamingTests
         // Arrange
         var first = new Dictionary<string, string?>
         {
-            [AddressName] = "Barthstraße",
-            [BuildingName] = "RONDO",
+            [AddressName] = "Bergstraße",
+            [BuildingName] = "RIVERSIDE",
         };
         var second = new Dictionary<string, string?>
         {
-            [BuildingName] = "RONDO",
-            [AddressName] = "Barthstraße",
+            [BuildingName] = "RIVERSIDE",
+            [AddressName] = "Bergstraße",
         };
 
         // Act & Assert
@@ -137,14 +137,14 @@ public class InstanceNamingTests
     public void IsPlaceholder_WithARealName_IsFalse()
     {
         // Act & Assert
-        InstanceNaming.IsPlaceholder("RONDO").ShouldBeFalse();
+        InstanceNaming.IsPlaceholder("RIVERSIDE").ShouldBeFalse();
     }
 
     [Fact]
     public void HasOwnName_WithAFilledNameValue_IsTrue()
     {
         // Act & Assert
-        InstanceNaming.HasOwnName(new Dictionary<string, string> { [BuildingName] = "RONDO", [BuildingCode] = "B1" }).ShouldBeTrue();
+        InstanceNaming.HasOwnName(new Dictionary<string, string> { [BuildingName] = "RIVERSIDE", [BuildingCode] = "B1" }).ShouldBeTrue();
     }
 
     [Fact]

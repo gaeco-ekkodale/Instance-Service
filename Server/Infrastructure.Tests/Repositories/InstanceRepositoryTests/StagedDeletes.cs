@@ -133,13 +133,13 @@ public class StagedDeletes : IAsyncLifetime
         // Arrange
         var written = Guid.NewGuid().ToString();
         var deleted = Guid.NewGuid().ToString();
-        instanceRepository.StageNode(null, written, Building, UseCase, "RONDO", new Dictionary<string, string?>());
+        instanceRepository.StageNode(null, written, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?>());
         instanceRepository.StageDeleteInstance(deleted);
 
         // Act & Assert
         Should.Throw<InvalidOperationException>(() => instanceRepository.StageDeleteInstance(written));
         Should.Throw<InvalidOperationException>(() =>
-            instanceRepository.StageNode(null, deleted, Building, UseCase, "RONDO", new Dictionary<string, string?>()));
+            instanceRepository.StageNode(null, deleted, Building, UseCase, "RIVERSIDE", new Dictionary<string, string?>()));
         instanceRepository.StageRelation(written, deleted, HasAddress);
         Should.Throw<InvalidOperationException>(() => instanceRepository.StageDeleteRelation(written, deleted, HasAddress));
     }

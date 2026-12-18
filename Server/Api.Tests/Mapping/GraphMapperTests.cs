@@ -47,14 +47,14 @@ public class GraphMapperTests
     [Fact]
     public async Task Nodes_CarryAccessibilityAndResolvedNames()
     {
-        var instance = new Instance { Id = "i1", Name = "RONDO", ClassificationId = Building };
+        var instance = new Instance { Id = "i1", Name = "RIVERSIDE", ClassificationId = Building };
 
         var graph = await new GraphMapper(_reconstruction).ToDtoAsync(
             [(instance, Accessibility.ReadWrite)], [], TestContext.Current.CancellationToken);
 
         var node = graph.Instances.ShouldHaveSingleItem();
         node.Id.ShouldBe("i1");
-        node.Name.ShouldBe("RONDO");
+        node.Name.ShouldBe("RIVERSIDE");
         node.ClassificationId.ShouldBe(Building);
         node.ClassificationName.ShouldBe("Building");
         node.GuidelineName.ShouldBe("IBPDI");

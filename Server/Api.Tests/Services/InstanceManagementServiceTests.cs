@@ -75,7 +75,7 @@ public class InstanceManagementServiceTests
         // Act
         var result = await Service().CreateAsync(UseCaseId, new CreateInstanceCommand
         {
-            Name = "RONDO",
+            Name = "RIVERSIDE",
             ClassificationId = ClassificationId,
             Properties = new Dictionary<string, string> { ["height"] = "12", ["unknown"] = "x" },
             Relation = new CreateInstanceCommand.CreateInstanceWithRelation { PredicateUri = "p", InstanceId = "other", Direction = Direction.From },
@@ -96,7 +96,7 @@ public class InstanceManagementServiceTests
         upserted.Source.ShouldBeNull();
         upserted.Actor.ShouldBe("user-1");
         upserted.Classification.ShouldBe(ClassificationId);
-        upserted.Values.ShouldBe(new Dictionary<string, string?> { [HeightId] = "12", [NameId] = "RONDO" }, ignoreOrder: true);
+        upserted.Values.ShouldBe(new Dictionary<string, string?> { [HeightId] = "12", [NameId] = "RIVERSIDE" }, ignoreOrder: true);
 
         var relation = _outbox.Saved[1];
         EventType(relation).ShouldBe(GraphEventTypes.RelationUpserted);
@@ -114,7 +114,7 @@ public class InstanceManagementServiceTests
     public async Task When_AChangeIsRecorded_Then_ItIsASingleChange_WhoseBodyCarriesTheUseCaseAndTheActor_ButNoSource()
     {
         // Act
-        var result = await Service().CreateAsync(UseCaseId, new CreateInstanceCommand { Name = "RONDO", ClassificationId = ClassificationId }, Token());
+        var result = await Service().CreateAsync(UseCaseId, new CreateInstanceCommand { Name = "RIVERSIDE", ClassificationId = ClassificationId }, Token());
 
         // Assert
         var message = _outbox.Messages.ShouldHaveSingleItem();
@@ -215,7 +215,7 @@ public class InstanceManagementServiceTests
     public async Task When_NothingChanged_Then_NothingIsSent()
     {
         // Act: the name is the stored one.
-        var result = await Service().UpdateAsync(UseCaseId, new UpdateInstanceCommand { Instance = Stored(version: 4), Name = "RONDO" }, Token());
+        var result = await Service().UpdateAsync(UseCaseId, new UpdateInstanceCommand { Instance = Stored(version: 4), Name = "RIVERSIDE" }, Token());
 
         // Assert
         result.ShouldBe(GraphWriteResult.Unchanged);
@@ -373,7 +373,7 @@ public class InstanceManagementServiceTests
         var result = await Service().UpdateAllAsync(UseCaseId,
         [
             new UpdateInstanceCommand { Instance = Stored(version: 3), Properties = new Dictionary<string, string> { ["height"] = "12" } },
-            new UpdateInstanceCommand { Instance = Stored(version: 1, id: "i2"), Name = "RONDO" },
+            new UpdateInstanceCommand { Instance = Stored(version: 1, id: "i2"), Name = "RIVERSIDE" },
             new UpdateInstanceCommand { Instance = Stored(version: 5, id: "i3"), Name = "renamed" },
         ], Token());
 
@@ -406,7 +406,7 @@ public class InstanceManagementServiceTests
         _accessRightHelper.CanDelete(Arg.Any<string>(), Arg.Any<List<string>>(), Arg.Any<IEnumerable<AccessRight>>(), Arg.Any<Guid>()).Returns(allowed);
 
     private static InstanceMetaData Stored(long version, string id = "i1") =>
-        new() { Id = id, Name = "RONDO", ClassificationId = ClassificationId, Version = version };
+        new() { Id = id, Name = "RIVERSIDE", ClassificationId = ClassificationId, Version = version };
 
     private static InstanceMetadataResult InstanceWith(params Dto.MetadataProperty[] properties) => InstanceWith("i1", properties);
 

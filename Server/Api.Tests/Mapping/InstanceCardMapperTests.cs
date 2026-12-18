@@ -31,7 +31,7 @@ public class InstanceCardMapperTests
     [Fact]
     public void CountsWhatIsFilledIn()
     {
-        var card = Result("RONDO", ("A", "1"), ("B", ""), ("C", "  "), ("D", "x")).ToCard();
+        var card = Result("RIVERSIDE", ("A", "1"), ("B", ""), ("C", "  "), ("D", "x")).ToCard();
 
         card.Id.ShouldBe("i1");
         card.Filled.ShouldBe(2);
@@ -41,7 +41,7 @@ public class InstanceCardMapperTests
     [Fact]
     public void ShowsTheFirstThreeValues_InTheOrderOfTheClassification()
     {
-        var card = Result("RONDO", ("Area", "120"), ("Empty", ""), ("Year", "1998"), ("City", "Bonn"), ("Owner", "Dekra")).ToCard();
+        var card = Result("RIVERSIDE", ("Area", "120"), ("Empty", ""), ("Year", "1998"), ("City", "Bonn"), ("Owner", "Acme")).ToCard();
 
         card.Values.Select(v => $"{v.Name}={v.Value}").ShouldBe(["Area=120", "Year=1998", "City=Bonn"]);
     }
@@ -50,11 +50,11 @@ public class InstanceCardMapperTests
     public void LeavesOutIdentifiers_LongValues_TheName_AndRepeatedNames()
     {
         var card = Result(
-            "RONDO",
+            "RIVERSIDE",
             ("Guid", "3f2504e0-4f89-11d3-9a0c-0305e82c3301"),
             ("GlobalId", "2O2Fr$t4X7Zf8NOew3FLOH"),
             ("Description", new string('x', InstanceCardMapper.MaxValueLength + 1)),
-            ("Name", "RONDO"),
+            ("Name", "RIVERSIDE"),
             ("City", " Bonn "),
             ("City", "Köln")).ToCard();
 

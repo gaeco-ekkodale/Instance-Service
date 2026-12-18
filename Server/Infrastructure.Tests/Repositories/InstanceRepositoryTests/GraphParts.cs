@@ -46,7 +46,7 @@ public class GraphParts
     public async Task When_Counted_Then_EachClassificationHasItsInstancesAndEachPairItsRelations()
     {
         // Arrange
-        var (rondo, storeys, _) = await BuildingWithStoreysAndSpaces();
+        var (riverside, storeys, _) = await BuildingWithStoreysAndSpaces();
 
         // Act
         var instances = await instanceRepository.CountInstances(UseCase, [building, storey, space]);
@@ -98,7 +98,7 @@ public class GraphParts
     public async Task When_TheNeighbourhoodIsRead_Then_TheInstanceComesWithItsNeighboursAndTheRelationsToThem()
     {
         // Arrange
-        var (rondo, storeys, _) = await BuildingWithStoreysAndSpaces();
+        var (riverside, storeys, _) = await BuildingWithStoreysAndSpaces();
 
         // Act
         var neighbourhood = await instanceRepository.GetNeighbourhood(UseCase, storeys[0], [building, storey, space], limit: 10);
@@ -107,9 +107,9 @@ public class GraphParts
         neighbourhood.ShouldNotBeNull();
         neighbourhood.Center.Id.ShouldBe(storeys[0]);
         neighbourhood.NeighbourCount.ShouldBe(3);
-        neighbourhood.Neighbours.Select(n => n.Name).ShouldBe(["RONDO", "Space 1", "Space 2"]);
+        neighbourhood.Neighbours.Select(n => n.Name).ShouldBe(["RIVERSIDE", "Space 1", "Space 2"]);
         neighbourhood.Relations.Select(r => (r.SubjectId, r.PredicateUri)).ShouldBe(
-            [(rondo, "hasStorey"), (storeys[0], "hasSpace"), (storeys[0], "hasSpace")], ignoreOrder: true);
+            [(riverside, "hasStorey"), (storeys[0], "hasSpace"), (storeys[0], "hasSpace")], ignoreOrder: true);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class GraphParts
 
         // Assert
         neighbourhood!.NeighbourCount.ShouldBe(3);
-        neighbourhood.Neighbours.ShouldHaveSingleItem().Name.ShouldBe("RONDO");
+        neighbourhood.Neighbours.ShouldHaveSingleItem().Name.ShouldBe("RIVERSIDE");
         neighbourhood.Relations.ShouldHaveSingleItem().PredicateUri.ShouldBe("hasStorey");
     }
 
@@ -138,17 +138,17 @@ public class GraphParts
 
         // Assert
         neighbourhood!.NeighbourCount.ShouldBe(1);
-        neighbourhood.Neighbours.ShouldHaveSingleItem().Name.ShouldBe("RONDO");
+        neighbourhood.Neighbours.ShouldHaveSingleItem().Name.ShouldBe("RIVERSIDE");
     }
 
     [Fact]
     public async Task When_TheInstanceIsOfAClassificationLeftOut_Then_ThereIsNoNeighbourhood()
     {
         // Arrange
-        var (rondo, _, _) = await BuildingWithStoreysAndSpaces();
+        var (riverside, _, _) = await BuildingWithStoreysAndSpaces();
 
         // Act
-        var neighbourhood = await instanceRepository.GetNeighbourhood(UseCase, rondo, [storey, space], limit: 10);
+        var neighbourhood = await instanceRepository.GetNeighbourhood(UseCase, riverside, [storey, space], limit: 10);
 
         // Assert
         neighbourhood.ShouldBeNull();
@@ -180,13 +180,13 @@ public class GraphParts
         // Arrange: another use case holds a fourth space only it has, and the building and the
         // second storey with the relation between them, which this one holds as well.
         var other = TestUseCases.Other;
-        var (rondo, storeys, spaces) = await BuildingWithStoreysAndSpaces();
+        var (riverside, storeys, spaces) = await BuildingWithStoreysAndSpaces();
         var theirs = Guid.NewGuid().ToString();
         instanceRepository.StageNode(null, theirs, space, other, "Space 4", new Dictionary<string, string?>());
         instanceRepository.StageMembership(other, storeys[1], holds: true);
-        instanceRepository.StageMembership(other, rondo, holds: true);
+        instanceRepository.StageMembership(other, riverside, holds: true);
         instanceRepository.StageRelation(other, storeys[1], theirs, "hasSpace");
-        instanceRepository.StageRelation(other, rondo, storeys[1], "hasStorey");
+        instanceRepository.StageRelation(other, riverside, storeys[1], "hasStorey");
         await instanceRepository.FlushStaged();
 
         // Act
@@ -201,7 +201,7 @@ public class GraphParts
         instances.ShouldBe(new Dictionary<string, int> { [building] = 1, [storey] = 2, [space] = 3 }, ignoreOrder: true);
         links.ShouldBe([new ClassLink(building, "hasStorey", storey, 2), new ClassLink(storey, "hasSpace", space, 3)], ignoreOrder: true);
         theirLinks.ShouldBe([new ClassLink(building, "hasStorey", storey, 1), new ClassLink(storey, "hasSpace", space, 1)], ignoreOrder: true);
-        neighbourhood!.Neighbours.Select(n => n.Id).ShouldBe([rondo, spaces[2]], ignoreOrder: true);
+        neighbourhood!.Neighbours.Select(n => n.Id).ShouldBe([riverside, spaces[2]], ignoreOrder: true);
         found.Select(i => i.Name).ShouldBe(["Space 1", "Space 2", "Space 3"]);
         notHeld.ShouldBeNull();
     }
@@ -209,19 +209,19 @@ public class GraphParts
     /// <summary>A building with two storeys, the first with two spaces and the second with one, and a hidden node.</summary>
     private async Task<(string Building, string[] Storeys, string[] Spaces)> BuildingWithStoreysAndSpaces()
     {
-        var rondo = Stage(building, "RONDO");
+        var riverside = Stage(building, "RIVERSIDE");
         var storeys = new[] { Stage(storey, "EG"), Stage(storey, "OG") };
         var spaces = new[] { Stage(space, "Space 1"), Stage(space, "Space 2"), Stage(space, "Space 3") };
         Stage(hidden, "Hidden space");
 
-        instanceRepository.StageRelation(UseCase, rondo, storeys[0], "hasStorey");
-        instanceRepository.StageRelation(UseCase, rondo, storeys[1], "hasStorey");
+        instanceRepository.StageRelation(UseCase, riverside, storeys[0], "hasStorey");
+        instanceRepository.StageRelation(UseCase, riverside, storeys[1], "hasStorey");
         instanceRepository.StageRelation(UseCase, storeys[0], spaces[0], "hasSpace");
         instanceRepository.StageRelation(UseCase, storeys[0], spaces[1], "hasSpace");
         instanceRepository.StageRelation(UseCase, storeys[1], spaces[2], "hasSpace");
         await instanceRepository.FlushStaged();
 
-        return (rondo, storeys, spaces);
+        return (riverside, storeys, spaces);
     }
 
     private string Stage(string classificationId, string name)

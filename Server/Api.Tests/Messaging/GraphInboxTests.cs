@@ -65,7 +65,7 @@ public sealed class GraphInboxTests(BrokerFixture broker)
         await broker.CreateTopicAsync(options.GraphInbox);
         var message = await RecordedAsync(writer =>
         {
-            writer.UpsertNode(UseCase, new GraphActor("user-1"), "n1", "Building", new Dictionary<string, string?> { ["Name"] = "RONDO" }, basedOn: null);
+            writer.UpsertNode(UseCase, new GraphActor("user-1"), "n1", "Building", new Dictionary<string, string?> { ["Name"] = "RIVERSIDE" }, basedOn: null);
             writer.UpsertRelation(UseCase, new GraphActor("user-1"), new GraphRelation("n1", "p", "n2"), basedOn: 4);
         });
         using var producer = Producer(options);

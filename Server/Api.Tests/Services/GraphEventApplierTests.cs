@@ -86,7 +86,7 @@ public class GraphEventApplierTests
     public async Task NodeState_OfANewNode_IsStoredWithItsValuesVersionAndStatus_AndAnnouncedWithItsCause()
     {
         // Arrange
-        var state = State(version: 19, values: new() { [BuildingName] = "RONDO", [GrossFloorArea] = null }) with
+        var state = State(version: 19, values: new() { [BuildingName] = "RIVERSIDE", [GrossFloorArea] = null }) with
         {
             Sources = new Dictionary<string, string> { [BuildingName] = "excel:42" },
         };
@@ -99,12 +99,12 @@ public class GraphEventApplierTests
         outcome.Status.ShouldBe(GraphEventStatus.Applied);
         _instances.Received(1).StageNode(Arg.Is<InstanceMetaData?>(existing => existing == null), Arg.Is<InstanceMetaData>(stored =>
             stored.Id == BuildingId
-            && stored.Name == "RONDO"
+            && stored.Name == "RIVERSIDE"
             && stored.ClassificationId == Building
             && stored.Version == 19
             && stored.Status == InstanceStatus.Active
             // An explicitly empty value is shown like one never set.
-            && stored.Properties.Count == 1 && stored.Properties[BuildingName] == "RONDO"
+            && stored.Properties.Count == 1 && stored.Properties[BuildingName] == "RIVERSIDE"
             // The source of each value is kept with it.
             && stored.Sources.Count == 1 && stored.Sources[BuildingName] == "excel:42"));
         _notifier.Received(1).NotifyChanged(UseCase, ChangedIds.Are(BuildingId), ChangedIds.Are(), ChangedIds.Are("e-1"));
@@ -124,7 +124,7 @@ public class GraphEventApplierTests
     public async Task NodeState_OlderThanTheStoredOne_IsSkipped()
     {
         // Arrange: a redelivery after a newer state was applied.
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 20));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 20));
 
         // Act
         var outcome = await _applier.Apply(Node(State(version: 19)), Ct);
@@ -138,7 +138,7 @@ public class GraphEventApplierTests
     public async Task NodeState_InTheStoredVersion_IsNotWrittenAgain_ButItsCauseIsAnnounced()
     {
         // Arrange: the router's echo of an edit that changed nothing, or a redelivery.
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 20, values: new() { [BuildingName] = "RONDO" }));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 20, values: new() { [BuildingName] = "RIVERSIDE" }));
 
         // Act
         var outcome = await _applier.Apply(Node(State(version: 20)), Ct);
@@ -154,7 +154,7 @@ public class GraphEventApplierTests
     public async Task NodeState_Archived_ChangesOnlyTheStatus_TheEdgesStay()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 3), Stored(AddressId, Address, "Barthstraße", version: 1));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 3), Stored(AddressId, Address, "Bergstraße", version: 1));
         var archived = State(version: 4) with
         {
             Status = NodeStatus.Archived,
@@ -183,8 +183,8 @@ public class GraphEventApplierTests
     {
         // Arrange
         GivenStored(
-            Stored(BuildingId, Building, "RONDO", version: 4, status: InstanceStatus.Archived),
-            Stored(AddressId, Address, "Barthstraße", version: 1));
+            Stored(BuildingId, Building, "RIVERSIDE", version: 4, status: InstanceStatus.Archived),
+            Stored(AddressId, Address, "Bergstraße", version: 1));
 
         // Act
         var outcome = await _applier.Apply(Node(State(version: 5)), Ct);
@@ -203,7 +203,7 @@ public class GraphEventApplierTests
     public async Task NodeState_OfANewNode_DrawsTheRelationsParkedForIt_AlsoToAnArchivedNode()
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße", version: 2, status: InstanceStatus.Archived));
+        GivenStored(Stored(AddressId, Address, "Bergstraße", version: 2, status: InstanceStatus.Archived));
         GivenParked(Parked(AddressId, AddressHasBuilding, BuildingId));
 
         // Act
@@ -239,7 +239,7 @@ public class GraphEventApplierTests
     public async Task NodeTombstone_DeletesTheNode_AndTheFlushForgetsWhatWasParkedAtIt()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE"));
         GivenParked(Parked(AddressId, AddressHasBuilding, BuildingId));
 
         // Act
@@ -258,7 +258,7 @@ public class GraphEventApplierTests
     public async Task NodeTombstone_OfAnArchivedNode_DeletesItWithItsEdges()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO", status: InstanceStatus.Archived));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", status: InstanceStatus.Archived));
 
         // Act
         var outcome = await _applier.Apply(new GraphStateMessage(Key(GraphKeys.Node(BuildingId)), UseCase, null), Ct);
@@ -311,7 +311,7 @@ public class GraphEventApplierTests
     public async Task RelationState_WithBothEndsActive_IsDrawn()
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
 
         // Act
         var outcome = await _applier.Apply(Relation(), Ct);
@@ -327,7 +327,7 @@ public class GraphEventApplierTests
     public async Task RelationState_WithAnEndMissing_IsParked_AndItsCauseAnnounced()
     {
         // Arrange: the other end has not arrived.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"));
 
         // Act
         var outcome = await _applier.Apply(Relation(), Ct);
@@ -344,7 +344,7 @@ public class GraphEventApplierTests
     public async Task RelationState_WithAnEndArchived_IsDrawn_NotParked()
     {
         // Arrange: the reads leave out the edge while the end is archived.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO", status: InstanceStatus.Archived));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE", status: InstanceStatus.Archived));
 
         // Act
         var outcome = await _applier.Apply(Relation(), Ct);
@@ -360,7 +360,7 @@ public class GraphEventApplierTests
     public async Task RelationState_ParkedAlready_IsNotParkedAgain()
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"));
         GivenParked(Parked(AddressId, AddressHasBuilding, BuildingId));
 
         // Act
@@ -376,21 +376,21 @@ public class GraphEventApplierTests
     {
         // Arrange
         var address = Stored(AddressId, Address, InstanceNaming.Fallback);
-        GivenStored(address, Stored(BuildingId, Building, "RONDO"));
+        GivenStored(address, Stored(BuildingId, Building, "RIVERSIDE"));
 
         // Act
         await _applier.Apply(Relation(), Ct);
 
         // Assert
-        _instances.Received(1).StageName(address, "RONDO");
+        _instances.Received(1).StageName(address, "RIVERSIDE");
     }
 
     [Fact]
     public async Task RelationState_InAPreparedBatch_LetsAnUnnamedEndBorrowTheName_WithTheValuesItIsStoredWith()
     {
         // Arrange: the batch reads the ends without their values.
-        var address = Stored(AddressId, Address, InstanceNaming.Fallback, values: new() { ["street"] = "Barthstraße" });
-        GivenStored(address, Stored(BuildingId, Building, "RONDO"));
+        var address = Stored(AddressId, Address, InstanceNaming.Fallback, values: new() { ["street"] = "Bergstraße" });
+        GivenStored(address, Stored(BuildingId, Building, "RIVERSIDE"));
         var message = Relation();
 
         // Act
@@ -398,7 +398,7 @@ public class GraphEventApplierTests
         await _applier.Apply(message, Ct);
 
         // Assert: the values are read with the batch, not by the relation.
-        _instances.Received(1).StageName(address, "RONDO");
+        _instances.Received(1).StageName(address, "RIVERSIDE");
         _instances.Received(1).StageRelation(AddressId, BuildingId, AddressHasBuilding);
         await _instances.DidNotReceive().GetMetadata(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -407,7 +407,7 @@ public class GraphEventApplierTests
     public async Task RelationState_ParkedBeforeTheMissingNodeArrives_IsDrawnByIt_AndNeverWrittenAsParked()
     {
         // Arrange: the relation comes first, then the node in the same batch.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"));
 
         // Act
         await _applier.Apply(Relation(), Ct);
@@ -425,7 +425,7 @@ public class GraphEventApplierTests
     public async Task RelationTombstone_RemovesTheEdge_AndTheFlushReleasesItsPark()
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
         GivenParked(Parked(AddressId, AddressHasBuilding, BuildingId));
 
         // Act
@@ -444,7 +444,7 @@ public class GraphEventApplierTests
     public async Task RelationTombstone_WithAnEndNotStoredHere_DeletesNoEdge_ButReleasesItsPark()
     {
         // Arrange: the node went before, e.g. with its use case or by its own tombstone.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"));
         GivenParked(Parked(AddressId, AddressHasBuilding, BuildingId));
 
         // Act
@@ -462,7 +462,7 @@ public class GraphEventApplierTests
     public async Task RelationTombstone_AfterTheTombstoneOfItsNodeInTheBatch_DeletesNoEdge()
     {
         // Arrange: the router deletes a use case node by node, then relation by relation.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
 
         // Act
         await _applier.Apply(new GraphStateMessage(Key(GraphKeys.Node(BuildingId)), UseCase, null), Ct);
@@ -479,7 +479,7 @@ public class GraphEventApplierTests
     public async Task RelationTombstone_ThenTheRelationAgainInTheBatch_TheDeletionIsWrittenFirst()
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
 
         // Act
         await _applier.Apply(new GraphStateMessage(Key(GraphKeys.Relation(AddressId, AddressHasBuilding, BuildingId)), UseCase, null), Ct);
@@ -519,7 +519,7 @@ public class GraphEventApplierTests
     public async Task NodeState_Archived_OnTheTopicOfAnotherUseCaseFirst_IsAnnouncedToEveryUseCaseHoldingIt()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 3));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 3));
         GivenHeld(BuildingId, UseCase, OtherUseCase);
         var archived = State(version: 4) with
         {
@@ -530,7 +530,7 @@ public class GraphEventApplierTests
         // Act: the other use case's topic is read first; on this one's, the version is stored already.
         await _applier.Apply(Node(archived, OtherUseCase), Ct);
         await _applier.Flush(Ct);
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 4, status: InstanceStatus.Archived));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 4, status: InstanceStatus.Archived));
         var second = await _applier.Apply(Node(archived), Ct);
         await _applier.Flush(Ct);
 
@@ -544,7 +544,7 @@ public class GraphEventApplierTests
     public async Task NodeState_OfAUseCaseHoldingTheNodeAlready_DoesNotStageItsMembershipAgain()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 3, values: new() { [BuildingName] = "RONDO" }));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 3, values: new() { [BuildingName] = "RIVERSIDE" }));
         GivenHeld(BuildingId, UseCase);
 
         // Act
@@ -560,7 +560,7 @@ public class GraphEventApplierTests
     public async Task NodeState_UnchangedInARebuild_OnlyMovesTheGenerationOfItsUseCase_AndIsNotAnnounced()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 3, values: new() { [BuildingName] = "RONDO" }));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 3, values: new() { [BuildingName] = "RIVERSIDE" }));
         _members[BuildingId] = new() { [UseCase] = 1, [OtherUseCase] = 1 };
 
         // Act
@@ -580,7 +580,7 @@ public class GraphEventApplierTests
     public async Task NodeState_UnchangedAndHeldInItsGeneration_AnnouncesOnlyItsCause()
     {
         // Arrange: the router's echo of an edit that changed nothing.
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 3, values: new() { [BuildingName] = "RONDO" }));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 3, values: new() { [BuildingName] = "RIVERSIDE" }));
         _members[BuildingId] = new() { [UseCase] = 2 };
 
         // Act
@@ -596,7 +596,7 @@ public class GraphEventApplierTests
     public async Task NodeState_ChangedInARebuild_IsWrittenInTheNewGeneration_AndRecordedForTheEndOfTheRebuild()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 3, values: new() { [BuildingName] = "RONDO" }));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 3, values: new() { [BuildingName] = "RIVERSIDE" }));
         _members[BuildingId] = new() { [UseCase] = 1 };
 
         // Act
@@ -616,7 +616,7 @@ public class GraphEventApplierTests
     public async Task NodeState_ChangedInARebuildOfAnotherUseCase_IsAnnouncedAsUsual()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 3, values: new() { [BuildingName] = "RONDO" }));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 3, values: new() { [BuildingName] = "RIVERSIDE" }));
         _members[BuildingId] = new() { [UseCase] = 1 };
 
         // Act: the other use case is rebuilt, this one is read on.
@@ -636,8 +636,8 @@ public class GraphEventApplierTests
     public async Task NodeState_OfTheSameVersion_WithOtherReadableValues_AddsThem_WhicheverTopicComesFirst(bool fullFirst)
     {
         // Arrange: one use case may read the name only, the other also the area.
-        var nameOnly = State(version: 7, values: new() { [BuildingName] = "RONDO" });
-        var withArea = State(version: 7, values: new() { [BuildingName] = "RONDO", [GrossFloorArea] = "1200" });
+        var nameOnly = State(version: 7, values: new() { [BuildingName] = "RIVERSIDE" });
+        var withArea = State(version: 7, values: new() { [BuildingName] = "RIVERSIDE", [GrossFloorArea] = "1200" });
         var (firstState, firstUseCase, secondState, secondUseCase) = fullFirst
             ? (withArea, OtherUseCase, nameOnly, UseCase)
             : (nameOnly, UseCase, withArea, OtherUseCase);
@@ -652,7 +652,7 @@ public class GraphEventApplierTests
             .Where(call => call.GetMethodInfo().Name == nameof(IInstanceRepository.StageNode))
             .Select(call => (InstanceMetaData)call.GetArguments()[1]!)
             .ToList();
-        staged.Last().Properties.ShouldBe(new Dictionary<string, string> { [BuildingName] = "RONDO", [GrossFloorArea] = "1200" }, ignoreOrder: true);
+        staged.Last().Properties.ShouldBe(new Dictionary<string, string> { [BuildingName] = "RIVERSIDE", [GrossFloorArea] = "1200" }, ignoreOrder: true);
         staged.Last().Version.ShouldBe(7);
         staged.Count.ShouldBe(fullFirst ? 1 : 2);
     }
@@ -662,22 +662,22 @@ public class GraphEventApplierTests
     {
         // Arrange: the area was readable in the version before; the newer one comes first on the
         // topic of a use case that may not read it.
-        GivenStored(Stored(BuildingId, Building, "RONDO", version: 7, values: new() { [BuildingName] = "RONDO", [GrossFloorArea] = "1200" }));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE", version: 7, values: new() { [BuildingName] = "RIVERSIDE", [GrossFloorArea] = "1200" }));
 
         // Act
-        await _applier.Apply(Node(State(version: 8, values: new() { [BuildingName] = "RONDO 2" })), Ct);
+        await _applier.Apply(Node(State(version: 8, values: new() { [BuildingName] = "RIVERSIDE 2" })), Ct);
         await _applier.Flush(Ct);
 
         // Assert
         _instances.Received(1).StageNode(Arg.Any<InstanceMetaData?>(), Arg.Is<InstanceMetaData>(stored =>
-            stored.Version == 8 && stored.Properties.Count == 1 && stored.Properties[BuildingName] == "RONDO 2"));
+            stored.Version == 8 && stored.Properties.Count == 1 && stored.Properties[BuildingName] == "RIVERSIDE 2"));
     }
 
     [Fact]
     public async Task NodeTombstone_OfOneUseCase_KeepsTheNodeForTheOther()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE"));
         GivenHeld(BuildingId, UseCase, OtherUseCase);
         GivenParked(Parked(AddressId, AddressHasBuilding, BuildingId));
 
@@ -698,7 +698,7 @@ public class GraphEventApplierTests
     public async Task NodeTombstones_OfBothUseCases_DeleteTheNode_WithTheSecond()
     {
         // Arrange
-        GivenStored(Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(BuildingId, Building, "RIVERSIDE"));
         GivenHeld(BuildingId, UseCase, OtherUseCase);
 
         // Act
@@ -718,7 +718,7 @@ public class GraphEventApplierTests
     public async Task NodeTombstone_LetsGoOfTheNodeOnly_TheRelationsAtItGoWithTheirOwnTombstones()
     {
         // Arrange: the node stays for the other use case; the use case holds a relation at it.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
         GivenHeld(BuildingId, UseCase, OtherUseCase);
         GivenRelationHeld(AddressId, AddressHasBuilding, BuildingId, UseCase);
         var messages = new[]
@@ -751,7 +751,7 @@ public class GraphEventApplierTests
     {
         // Arrange: the use case alone holds the node and a relation at it; deleting the node deletes
         // what the use cases hold of the relation.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
         GivenHeld(BuildingId, UseCase);
         GivenRelationHeld(AddressId, AddressHasBuilding, BuildingId, UseCase);
         _instances.When(instances => instances.FlushStaged(Arg.Any<CancellationToken>()))
@@ -775,7 +775,7 @@ public class GraphEventApplierTests
     public async Task RelationState_OnTheTopicsOfTwoUseCases_IsHeldByBoth()
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
 
         // Act
         await _applier.Apply(Relation(), Ct);
@@ -792,7 +792,7 @@ public class GraphEventApplierTests
     public async Task RelationState_HeldByAnotherUseCase_IsNotDrawnAgain()
     {
         // Arrange: the edge is there since the other use case's topic delivered it.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
         GivenRelationHeld(AddressId, AddressHasBuilding, BuildingId, OtherUseCase);
 
         // Act
@@ -812,7 +812,7 @@ public class GraphEventApplierTests
     public async Task RelationState_HeldByItsUseCaseAlready_OnlyMovesTheGeneration_AndAnnouncesOnlyItsCauseOutsideARebuild(bool rebuilding)
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
         GivenRelationHeldIn(1, AddressId, AddressHasBuilding, BuildingId, UseCase);
 
         // Act
@@ -833,7 +833,7 @@ public class GraphEventApplierTests
     public async Task RelationTombstone_OfOneUseCase_KeepsTheEdgeForTheOther_AndTheLastDeletesIt()
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
         GivenRelationHeld(AddressId, AddressHasBuilding, BuildingId, UseCase, OtherUseCase);
         var tombstone = new GraphStateMessage(Key(GraphKeys.Relation(AddressId, AddressHasBuilding, BuildingId)), UseCase, null);
 
@@ -891,7 +891,7 @@ public class GraphEventApplierTests
     public async Task Prepare_ReadsTheNodesOfTheBatchOnce_SoTheMessagesLookNothingUp()
     {
         // Arrange
-        GivenStored(Stored(AddressId, Address, "Barthstraße"), Stored(BuildingId, Building, "RONDO"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"), Stored(BuildingId, Building, "RIVERSIDE"));
         var messages = new[] { Node(State(version: 2)), Relation() };
 
         // Act
@@ -911,7 +911,7 @@ public class GraphEventApplierTests
     public async Task Prepare_ReadsTheParkedRelationsOfTheBatchOnce()
     {
         // Arrange: the building arrives.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"));
         GivenParked(Parked(AddressId, AddressHasBuilding, BuildingId));
         var messages = new[] { Node(State(version: 2)), Node(State(version: 2) with { NodeId = AddressId, Classification = Address }) };
 
@@ -930,7 +930,7 @@ public class GraphEventApplierTests
     public async Task Prepare_ReadsTheOtherEndsOfTheRelationsANewNodeDraws_SoDrawingLooksNothingUp()
     {
         // Arrange: the building arrives; the address it is parked for is not in the batch.
-        GivenStored(Stored(AddressId, Address, "Barthstraße"));
+        GivenStored(Stored(AddressId, Address, "Bergstraße"));
         GivenParked(Parked(AddressId, AddressHasBuilding, BuildingId));
         var message = Node(State(version: 1));
 
@@ -1043,7 +1043,7 @@ public class GraphEventApplierTests
         Classification = Building,
         Version = version,
         Status = NodeStatus.Active,
-        Values = values ?? new Dictionary<string, string?> { [BuildingName] = "RONDO" },
+        Values = values ?? new Dictionary<string, string?> { [BuildingName] = "RIVERSIDE" },
         CausedBy = "e-1",
     };
 

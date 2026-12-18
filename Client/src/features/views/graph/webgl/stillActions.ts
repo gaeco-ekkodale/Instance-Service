@@ -26,6 +26,7 @@ import {
 	sendInstancesChanges,
 } from '../../../instances/useInstanceEdits'
 import { hasWriteAccess } from '../../../../utils/relationRights'
+import { endTakes, takesAnyClass } from '../../../../utils/ontologyClasses'
 import { truncateUri } from '../utils/nodeStyle'
 import type { StillGraph } from './stillGraph'
 import type { HistoryStep } from './useStillHistory'
@@ -192,14 +193,15 @@ export const ontologyRelationsOf = (queryClient: QueryClient, classificationId: 
 	})
 }
 
-/** The classes a relation from this class may end at, by the ontology. */
+/** Whether a relation from this class may end at a class, by the ontology. */
 export const connectableClasses = (relations: readonly OntologyRelation[], classificationId: string) => {
 	const ids = new Set<string>()
 	relations.forEach(relation => {
 		if (relation.subjectId === classificationId && relation.objectId) ids.add(relation.objectId)
 		if (relation.objectId === classificationId && relation.subjectId) ids.add(relation.subjectId)
 	})
-	return ids
+	const any = [...ids].some(takesAnyClass)
+	return (other: string) => any || ids.has(other)
 }
 
 export interface RelationChoice {
@@ -221,7 +223,7 @@ export const relationChoices = (
 	const choices = new Map<string, RelationChoice>()
 	const add = (subject: Instance, object: Instance) =>
 		ontology.forEach(relation => {
-			if (relation.subjectId !== subject.classificationId || relation.objectId !== object.classificationId) return
+			if (!endTakes(relation.subjectId, subject.classificationId) || !endTakes(relation.objectId, object.classificationId)) return
 			if (!relation.predicateId || !subject.id || !object.id) return
 			const key = `${subject.id}|${relation.predicateId}|${object.id}`
 			if (choices.has(key)) return

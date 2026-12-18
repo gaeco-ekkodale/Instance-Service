@@ -107,6 +107,43 @@ public sealed class OntologyProviderTests : IAsyncLifetime
         ]);
     }
 
+    [Theory]
+    [InlineData("http://www.w3.org/2002/07/owl#Thing")]
+    [InlineData("http://www.w3.org/2000/01/rdf-schema#Resource")]
+    public async Task A_range_of_every_class_ends_at_any_class(string everything)
+    {
+        // No class declares owl:Thing as its superclass, yet a relation to it ends at every class.
+        await _database.ApplyAsync(Hierarchy(), Relations(
+            new OntologyRelationContent { Subjects = [Address], PredicateUri = Contains, Objects = [everything] }));
+
+        var ofRoom = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Room, Ct));
+        var ofAddress = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Address, Ct));
+
+        Sorted(ofRoom).ShouldBe(
+        [
+            (Address, Contains, Room, "contains"),
+            (Street, Contains, Room, "contains")
+        ]);
+        Sorted(ofAddress).ShouldContain((Address, Contains, everything, "contains"));
+    }
+
+    [Fact]
+    public async Task A_domain_of_every_class_starts_at_any_class_and_is_not_expanded()
+    {
+        const string everything = "http://www.w3.org/2002/07/owl#Thing";
+        // Building declares owl:Thing as its superclass, as exported ontologies often do.
+        await _database.ApplyAsync(
+            Hierarchy() with { Classes = [new OntologyClassContent { Uri = Building, SubClassOf = [everything] }] },
+            Relations(new OntologyRelationContent { Subjects = [everything], PredicateUri = HasAddress, Objects = [Address] }));
+
+        var ofRoom = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Room, Ct));
+        var ofAddress = await _database.ReadAsync(p => p.GetRelationsForClassAsync(Address, Ct));
+
+        Sorted(ofRoom).ShouldBe([(Room, HasAddress, Address, "has address")]);
+        // Address is a Thing as well; Building, a declared subclass of owl:Thing, is not listed.
+        Sorted(ofAddress).ShouldBe([(everything, HasAddress, Address, "has address"), (Address, HasAddress, Address, "has address")]);
+    }
+
     [Fact]
     public async Task A_superclass_on_both_ends_returns_only_relations_with_the_class_itself_on_one_end()
     {

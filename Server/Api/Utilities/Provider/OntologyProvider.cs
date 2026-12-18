@@ -22,7 +22,9 @@ public interface IOntologyProvider
     /// The relations an instance of the class can take part in, as subject or object: the relations
     /// of the class and of its superclasses, multiplied out into single triples. The end the class
     /// takes is the class itself; the other end is expanded to itself and its subclasses, so that
-    /// exact class matches find it.
+    /// exact class matches find it. <c>owl:Thing</c> and <c>rdfs:Resource</c> count as superclasses of
+    /// every class, as for the Event Router: a relation with one of them as domain or range ends at
+    /// any class.
     /// </summary>
     /// <param name="classUri">The IRI of the class.</param>
     /// <param name="ct">A cancellation token.</param>
@@ -52,13 +54,17 @@ public class OntologyProvider(
     OntologyCache cache,
     ILogger<OntologyProvider> logger) : IOntologyProvider
 {
+    /// <summary>The classes every class belongs to.</summary>
+    internal static readonly string[] Everything =
+        ["http://www.w3.org/2002/07/owl#Thing", "http://www.w3.org/2000/01/rdf-schema#Resource"];
+
     /// <inheritdoc/>
     public async Task<IReadOnlyList<OntologyTriple>> GetRelationsForClassAsync(string classUri, CancellationToken ct = default)
     {
         var snapshot = await cache.GetAsync(catalog, ct);
         var hierarchy = snapshot.Hierarchy;
 
-        var classAndSupers = hierarchy.GetSuperClasses(classUri).Prepend(classUri).ToHashSet(StringComparer.Ordinal);
+        var classAndSupers = hierarchy.GetSuperClasses(classUri).Prepend(classUri).Concat(Everything).ToHashSet(StringComparer.Ordinal);
         var relations = await catalog.GetRelationsOfClassesAsync(classAndSupers, ct);
         if (relations.Count == 0)
         {
@@ -69,10 +75,11 @@ public class OntologyProvider(
         }
 
         var expanded = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        // owl:Thing stays as it is: it stands for any class, the client matches it to each.
         List<string> WithSubClasses(string uri)
         {
             if (!expanded.TryGetValue(uri, out var classes))
-                expanded[uri] = classes = [uri, .. hierarchy.GetSubClasses(uri)];
+                expanded[uri] = classes = Everything.Contains(uri) ? [uri] : [uri, .. hierarchy.GetSubClasses(uri)];
             return classes;
         }
 

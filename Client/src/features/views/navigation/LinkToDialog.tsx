@@ -31,6 +31,7 @@ import { useGetRelations } from '../../../hooks'
 import type { InstanceService_Api_Dto_BrowseItem as BrowseItem } from '../../../services/instance'
 import { useBrowse, useClassificationCounts } from './navigationApi'
 import type { RelationRef } from './usePageDraft'
+import { takesAnyClass } from '../../../utils/ontologyClasses'
 
 /** A relation the ontology allows between the selected elements and a target classification. */
 interface LinkOption {
@@ -67,17 +68,21 @@ export function LinkToDialog({ open, onClose, useCaseId, items, classificationNa
 	const options = useMemo(() => {
 		if (!source) return [] as LinkOption[]
 		const readable = new Set((readableCounts ?? []).map(count => count.classificationId ?? ''))
-		const result: LinkOption[] = []
+		const result = new Map<string, LinkOption>()
+		// An end of owl:Thing takes every readable classification.
+		const targets = (end: string | null | undefined) => (takesAnyClass(end) ? [...readable] : end && readable.has(end) ? [end] : [])
 		for (const relation of ontologyRelations ?? []) {
 			const predicateUri = relation.predicateId
 			if (!predicateUri) continue
 			const label = relation.label || lastSegment(predicateUri)
-			if (relation.subjectId === source && relation.objectId && readable.has(relation.objectId))
-				result.push({ key: `out|${predicateUri}|${relation.objectId}`, targetClassificationId: relation.objectId, predicateUri, itemsAreSubject: true, label })
-			if (relation.objectId === source && relation.subjectId && readable.has(relation.subjectId))
-				result.push({ key: `in|${predicateUri}|${relation.subjectId}`, targetClassificationId: relation.subjectId, predicateUri, itemsAreSubject: false, label: `← ${label}` })
+			if (relation.subjectId === source)
+				for (const target of targets(relation.objectId))
+					result.set(`out|${predicateUri}|${target}`, { key: `out|${predicateUri}|${target}`, targetClassificationId: target, predicateUri, itemsAreSubject: true, label })
+			if (relation.objectId === source)
+				for (const target of targets(relation.subjectId))
+					result.set(`in|${predicateUri}|${target}`, { key: `in|${predicateUri}|${target}`, targetClassificationId: target, predicateUri, itemsAreSubject: false, label: `← ${label}` })
 		}
-		return result
+		return [...result.values()]
 	}, [source, ontologyRelations, readableCounts])
 	const targetClassificationIds = useMemo(() => [...new Set(options.map(option => option.targetClassificationId))], [options])
 

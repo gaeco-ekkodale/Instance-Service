@@ -27,7 +27,7 @@ public class ApiMapperTests
     {
         var dto = new Dto.Request.CreateInstance
         {
-            Name = "RONDO",
+            Name = "RIVERSIDE",
             ClassificationId = "https://ibpdi.datacat.org/class/Building",
             Properties = new Dictionary<string, string> { ["p1"] = "v1" },
             Relation = new Dto.Request.CreateInstance.CreateInstanceWithRelation
@@ -40,7 +40,7 @@ public class ApiMapperTests
 
         var command = dto.ToCommand();
 
-        command.Name.ShouldBe("RONDO");
+        command.Name.ShouldBe("RIVERSIDE");
         command.ClassificationId.ShouldBe(dto.ClassificationId);
         command.Properties.ShouldBe(dto.Properties);
         command.Properties.ShouldNotBeSameAs(dto.Properties);
@@ -126,11 +126,11 @@ public class ApiMapperTests
     {
         var properties = new[]
         {
-            new Dto.MetadataProperty { Id = "p1", Name = "Name", Value = "RONDO", IsReadOnly = true, Min = "1" }
+            new Dto.MetadataProperty { Id = "p1", Name = "Name", Value = "RIVERSIDE", IsReadOnly = true, Min = "1" }
         };
         var response = new InstanceMetadataResult
         {
-            Metadata = new InstanceMetaData { Id = "i1", Name = "RONDO", ClassificationId = "c1" },
+            Metadata = new InstanceMetaData { Id = "i1", Name = "RIVERSIDE", ClassificationId = "c1" },
             MetadataProperties = properties,
             ClassificationName = "Building"
         };
@@ -138,7 +138,7 @@ public class ApiMapperTests
         var dto = response.ToDto();
 
         dto.Id.ShouldBe("i1");
-        dto.Name.ShouldBe("RONDO");
+        dto.Name.ShouldBe("RIVERSIDE");
         dto.ClassificationId.ShouldBe("c1");
         dto.ClassificationName.ShouldBe("Building");
         dto.Properties.ShouldHaveSingleItem().ShouldBeSameAs(properties[0]);

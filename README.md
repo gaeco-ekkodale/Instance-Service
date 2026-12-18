@@ -50,8 +50,9 @@ docker compose up -d --build     # docker-compose.yml + docker-compose.override.
 | `instance-postgres` | 5814 |
 | `instance-arcadedb` (HTTP, binary, Gremlin) | 2480, 2424, 8182 |
 
-Building the server image needs `../../_docker/docker-compose-files/nuget.config` (compose secret
-`nugetconfig`) to restore the `Gaeco.*` packages.
+Building the server image needs a nuget.config for the `Gaeco.*` packages (compose secret
+`nugetconfig`, file `_docker/nuget.config`): copy
+`_docker/nuget.config.example` to `_docker/nuget.config` and add a GitHub token with `read:packages`.
 
 Server and client alone:
 

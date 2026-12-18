@@ -98,6 +98,7 @@ import { StillRelationMenu } from './StillRelationMenu';
 import { AddEntry, StillAddMenu } from './StillAddMenu';
 import { RenameInput } from './StillOverlays';
 import { StillMenu, StillMenuSection } from './StillMenu';
+import { takesAnyClass } from '../../../../utils/ontologyClasses';
 
 interface StillGraphViewerProps {
 	useCaseId: string;
@@ -534,7 +535,7 @@ export function StillGraphViewer({
 				const lookup = dataRef.current.byId;
 				still?.setConnectable(id => {
 					const target = lookup.get(id);
-					return !!target?.classificationId && allowed.has(target.classificationId) && canCreateRelationBetween(instance, target);
+					return !!target?.classificationId && allowed(target.classificationId) && canCreateRelationBetween(instance, target);
 				});
 			})
 			.catch(() => notify({ severity: 'error', title: 'The relations of this class could not be loaded' }));
@@ -616,22 +617,22 @@ export function StillGraphViewer({
 		const from = byId.get(source);
 		if (!ontology || !from?.classificationId) return;
 		const byClass = new Map(creatable.map(entry => [entry.classId, entry]));
-		const entries: AddEntry[] = [];
+		const entries = new Map<string, AddEntry>();
 		ontology.forEach(relation => {
 			if (!relation.predicateId) return;
 			const outgoing = relation.subjectId === from.classificationId;
 			const other = outgoing ? relation.objectId : relation.objectId === from.classificationId ? relation.subjectId : undefined;
-			const entry = other ? byClass.get(other) : undefined;
-			if (!entry) return;
+			// A domain or range of owl:Thing takes every class.
+			const targets = takesAnyClass(other) ? creatable : [other ? byClass.get(other) : undefined];
 			const label = relation.label || truncateUri(relation.predicateId);
-			entries.push({
-				...entry,
-				key: `${entry.classId}|${relation.predicateId}|${outgoing ? 'from' : 'to'}`,
-				relationLabel: `${outgoing ? '→' : '←'} ${label}`,
+			targets.forEach(entry => {
+				if (!entry) return;
+				const key = `${entry.classId}|${relation.predicateId}|${outgoing ? 'from' : 'to'}`;
+				if (!entries.has(key)) entries.set(key, { ...entry, key, relationLabel: `${outgoing ? '→' : '←'} ${label}` });
 			});
 		});
 		stopLink();
-		setAddMenu({ point, at, source, entries });
+		setAddMenu({ point, at, source, entries: [...entries.values()] });
 	};
 
 	const pickAdd = (entry: AddEntry) => {
@@ -778,8 +779,26 @@ export function StillGraphViewer({
 		]);
 	});
 
+	/** Whether a menu was shown when the canvas was pressed: the press closes it, the click does nothing else. */
+	const closedMenuOnPress = useRef(false);
+	useEffect(() => {
+		const container = containerRef.current;
+		if (!container) return;
+		const press = () => {
+			closedMenuOnPress.current = !!rootRef.current?.querySelector('[role="menu"]');
+		};
+		container.addEventListener('pointerdown', press, true);
+		return () => container.removeEventListener('pointerdown', press, true);
+	}, []);
+	const consumeClosingClick = () => {
+		const closed = closedMenuOnPress.current;
+		closedMenuOnPress.current = false;
+		return closed;
+	};
+
 	const handlers = useLatestRef({
 		nodeClick: (id: string, additive: boolean) => {
+			if (consumeClosingClick()) return;
 			if (inCreate) {
 				createClickInstance(id);
 				return;
@@ -787,6 +806,7 @@ export function StillGraphViewer({
 			setSelection(current => (additive ? (current.includes(id) ? current.filter(other => other !== id) : [...current, id]) : [id]));
 		},
 		stageClick: (point: StillPoint, additive: boolean) => {
+			if (consumeClosingClick()) return;
 			if (inCreate) {
 				createClickEmpty(point);
 				return;
@@ -795,7 +815,10 @@ export function StillGraphViewer({
 		},
 		doubleClick: (id: string) => startRename(id),
 		contextMenu: (id: string, point: StillPoint) => setInstanceMenu({ id, point }),
-		edgeClick: (pair: readonly [string, string], point: StillPoint) => setEdgeMenu({ pair, point }),
+		edgeClick: (pair: readonly [string, string], point: StillPoint) => {
+			if (consumeClosingClick()) return;
+			setEdgeMenu({ pair, point });
+		},
 		moved: (positions: Map<string, StillPoint>, before: Map<string, StillPoint>) => {
 			if (!still) return;
 			const save = (to: ReadonlyMap<string, StillPoint>) => {

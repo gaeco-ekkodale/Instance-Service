@@ -10,7 +10,6 @@
 
 import '../../index.css';
 import { ThemeProvider } from '@emotion/react';
-import { CssBaseline } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactNode, useLayoutEffect, useMemo } from 'react';
 import { useAuth } from 'react-oidc-context';
@@ -55,8 +54,9 @@ export function PluginRoot({ plugin, children }: Readonly<PluginRootProps>) {
 	}, [accessToken]);
 
 	return (
+		// No CssBaseline: its global body styles would change the host's page, e.g. the font of its menu,
+		// as soon as a module of this client loads. The host sets the base; Tailwind's preflight the rest.
 		<ThemeProvider theme={defaultTheme}>
-			<CssBaseline />
 			<HostContext.Provider value={host}>
 				<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 			</HostContext.Provider>

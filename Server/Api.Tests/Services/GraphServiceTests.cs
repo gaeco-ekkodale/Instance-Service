@@ -274,15 +274,15 @@ public sealed class GraphServiceTests
     [Fact]
     public async Task Search_LooksOnlyAmongTheClassificationsWithARight()
     {
-        _repository.SearchInstances(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<string>>(), "rondo", 20, Arg.Any<CancellationToken>())
+        _repository.SearchInstances(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<string>>(), "riverside", 20, Arg.Any<CancellationToken>())
             .Returns([Node("b1", Building)]);
 
-        var found = await _service.SearchAsync(UseCaseId, "rondo", 20);
+        var found = await _service.SearchAsync(UseCaseId, "riverside", 20);
 
         found.Instances.ShouldHaveSingleItem().accessibility.ShouldBe(Accessibility.ReadOnly);
         await _repository.Received(1).SearchInstances(
             UseCaseId, Arg.Is<IReadOnlyCollection<string>>(ids => ids.Order().SequenceEqual(new[] { Address, Building }.Order())),
-            "rondo", 20, Arg.Any<CancellationToken>());
+            "riverside", 20, Arg.Any<CancellationToken>());
     }
 
     /// <summary>The relations to addresses whose subject also meets <paramref name="condition"/>.</summary>

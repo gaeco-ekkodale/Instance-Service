@@ -10,11 +10,13 @@
 
 import { useMemo } from 'react';
 import { useGetInstances, useGetRelations } from '.';
+import { takesAnyClass } from '../utils/ontologyClasses';
 
 /**
  * For a given source node in create mode, computes the set of classification IDs
  * that the source can be connected to according to the ontology.
- * Returns null while loading (caller should treat null as "show all").
+ * Returns null while loading and when a relation of the source takes every class (owl:Thing);
+ * the caller then shows all.
  */
 export const useConnectableClassIds = (
 	useCaseId: string | null | undefined,
@@ -43,7 +45,7 @@ export const useConnectableClassIds = (
 			if (rel.subjectId === srcId && rel.objectId) ids.add(rel.objectId);
 			if (rel.objectId === srcId && rel.subjectId) ids.add(rel.subjectId);
 		});
-		return ids;
+		return [...ids].some(takesAnyClass) ? null : ids;
 	}, [relations, sourceNode?.classificationId]);
 
 	return { connectableClassIds };

@@ -1525,7 +1525,8 @@ export const createStillGraph = (container: HTMLElement, callbacks: StillGraphCa
 		if (tool === 'lasso') return 'crosshair'
 		const node = nodeAt(point)
 		if (tool === 'create' && linking) return !node ? 'crosshair' : node === linking.source || connectable?.(node) ? 'copy' : 'not-allowed'
-		if (tool === 'create') return node ? 'pointer' : 'crosshair'
+		// The same over an instance and an empty spot: a click on either adds something.
+		if (tool === 'create') return 'crosshair'
 		return node ? 'pointer' : ''
 	}
 	const setCursor = (cursor: string) => {
